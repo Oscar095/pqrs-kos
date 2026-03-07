@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import axios from 'axios';
-import { LogIn } from 'lucide-react';
+import { LogIn, Eye, EyeOff } from 'lucide-react';
 
 const Login = ({ onLogin }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -30,30 +31,46 @@ const Login = ({ onLogin }) => {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-bgLight p-4 relative overflow-hidden">
-            {/* Background Decorators */}
-            <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-primary rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"></div>
-            <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-secondary rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse" style={{ animationDelay: '2s' }}></div>
+        <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+            {/* Animated Orbs */}
+            <div className="bg-orb orb-blue"></div>
+            <div className="bg-orb orb-orange"></div>
 
-            <div className="glass p-10 rounded-2xl w-full max-w-md z-10 card-shadow transition-transform duration-500 hover:scale-[1.01]">
+            {/* Login Card */}
+            <div className="glass-strong p-10 rounded-[24px] w-full max-w-md relative z-10 hover-lift">
+
+                {/* Logo + Title */}
                 <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold text-primary mb-2">KosXpress</h1>
-                    <p className="text-textMuted font-medium">Portal Interno PQRS</p>
+                    <img
+                        src="/logo-kos.png"
+                        alt="KosXpress"
+                        className="h-16 mx-auto mb-4 drop-shadow-md"
+                    />
+                    <div className="inline-block px-4 py-1.5 rounded-full text-sm font-semibold text-primary bg-primary/10 border border-primary/20 mb-3">
+                        Portal PQRS
+                    </div>
+                    <p className="text-textMuted text-sm">
+                        Gesti&oacute;n de Peticiones, Quejas, Reclamos y Sugerencias
+                    </p>
                 </div>
 
+                {/* Error Message */}
                 {error && (
-                    <div className="bg-slaDanger bg-opacity-10 border border-slaDanger text-slaDanger px-4 py-3 rounded mb-6 text-sm text-center font-medium">
+                    <div className="bg-slaDanger/10 border border-slaDanger/30 text-slaDanger px-4 py-3 rounded-kos mb-6 text-sm text-center font-medium">
                         {error}
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-6">
+                {/* Form */}
+                <form onSubmit={handleSubmit} className="space-y-5">
                     <div>
-                        <label className="block text-sm font-semibold text-textMain mb-2">Correo Electrónico</label>
+                        <label className="block text-sm font-semibold text-textMain mb-2">
+                            Correo Electr&oacute;nico
+                        </label>
                         <input
                             type="email"
                             required
-                            className="w-full px-4 py-3 rounded-lg border border-borderLight bg-white focus:outline-none focus:ring-2 focus:ring-secondary transition-all"
+                            className="w-full px-4 py-3 rounded-kos border border-borderLight bg-white/70 backdrop-blur-sm text-textMain placeholder:text-textMuted/60 transition-all"
                             placeholder="tu@kosxpress.com"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
@@ -61,26 +78,50 @@ const Login = ({ onLogin }) => {
                     </div>
 
                     <div>
-                        <label className="block text-sm font-semibold text-textMain mb-2">Contraseña</label>
-                        <input
-                            type="password"
-                            required
-                            className="w-full px-4 py-3 rounded-lg border border-borderLight bg-white focus:outline-none focus:ring-2 focus:ring-secondary transition-all"
-                            placeholder="••••••••"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                        />
+                        <label className="block text-sm font-semibold text-textMain mb-2">
+                            Contrase&ntilde;a
+                        </label>
+                        <div className="relative">
+                            <input
+                                type={showPassword ? 'text' : 'password'}
+                                required
+                                className="w-full px-4 py-3 pr-11 rounded-kos border border-borderLight bg-white/70 backdrop-blur-sm text-textMain placeholder:text-textMuted/60 transition-all"
+                                placeholder="Ingresa tu contrase&#241;a"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted hover:text-primary transition-colors"
+                            >
+                                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                            </button>
+                        </div>
                     </div>
 
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full bg-primary hover:bg-opacity-90 text-white font-bold py-3 px-4 rounded-lg transition-all flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed"
+                        className="w-full bg-gradient-to-r from-primary to-primary-dark hover:shadow-lg text-white font-bold py-3.5 px-4 rounded-kos transition-all flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed"
                     >
-                        {loading ? 'Ingresando...' : 'Iniciar Sesión'}
-                        {!loading && <LogIn className="w-5 h-5 group-hover:translate-x-1 transition-transform" />}
+                        {loading ? (
+                            <>
+                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                Ingresando...
+                            </>
+                        ) : (
+                            <>
+                                Iniciar Sesion
+                                <LogIn className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                            </>
+                        )}
                     </button>
                 </form>
+
+                <p className="text-center text-xs text-textMuted mt-6">
+                    &copy; {new Date().getFullYear()} Kos Xpress &mdash; Todos los derechos reservados
+                </p>
             </div>
         </div>
     );
