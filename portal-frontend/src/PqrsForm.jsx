@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import axios from 'axios';
-import { X, Send, Building2, Factory } from 'lucide-react';
+import { X, Send, Building2, Factory, Paperclip, FileText, Trash2 } from 'lucide-react';
 
 const API = 'http://localhost:4000/api';
 
-const PqrsForm = ({ onClose, onSuccess }) => {
-    const [tipo, setTipo] = useState('Externa');
+const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
+    const [tipo, setTipo] = useState(tipoDefault);
     const [prioridad, setPrioridad] = useState('Media');
     const [titulo, setTitulo] = useState('');
     const [descripcion, setDescripcion] = useState('');
@@ -14,32 +14,47 @@ const PqrsForm = ({ onClose, onSuccess }) => {
     const [ordenCompra, setOrdenCompra] = useState('');
     const [loteProduccion, setLoteProduccion] = useState('');
     const [areaDetecta, setAreaDetecta] = useState('');
+    const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const fileInputRef = useRef(null);
+
+    const handleFilesChange = (e) => {
+        const selected = Array.from(e.target.files);
+        setFiles(prev => {
+            const existing = prev.map(f => f.name);
+            const newFiles = selected.filter(f => !existing.includes(f.name));
+            return [...prev, ...newFiles];
+        });
+        e.target.value = '';
+    };
+
+    const removeFile = (index) => {
+        setFiles(prev => prev.filter((_, i) => i !== index));
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         setError('');
 
-        const payload = {
-            Tipo: tipo,
-            Prioridad: prioridad,
-            Titulo: titulo,
-            Descripcion: descripcion,
-            ...(tipo === 'Externa' && {
-                Cliente_Nombre: clienteNombre,
-                Cliente_Documento: clienteDocumento,
-                OrdenCompra: ordenCompra
-            }),
-            ...(tipo === 'Interna' && {
-                LoteProduccion: loteProduccion,
-                AreaDetecta: areaDetecta
-            })
-        };
+        const formData = new FormData();
+        formData.append('Tipo', tipo);
+        formData.append('Prioridad', prioridad);
+        formData.append('Titulo', titulo);
+        formData.append('Descripcion', descripcion);
+        if (tipo === 'Externa') {
+            formData.append('Cliente_Nombre', clienteNombre);
+            formData.append('Cliente_Documento', clienteDocumento);
+            formData.append('OrdenCompra', ordenCompra);
+        } else {
+            formData.append('LoteProduccion', loteProduccion);
+            formData.append('AreaDetecta', areaDetecta);
+        }
+        files.forEach(f => formData.append('attachments', f));
 
         try {
-            await axios.post(`${API}/pqrs`, payload, {
+            await axios.post(`${API}/pqrs`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
             });
             onSuccess();
@@ -49,86 +64,82 @@ const PqrsForm = ({ onClose, onSuccess }) => {
         }
     };
 
-    const prioridadColors = {
-        Baja: 'bg-primary/10 text-primary border-primary/20',
-        Media: 'bg-slaWarning/10 text-slaWarning border-slaWarning/20',
-        Alta: 'bg-slaDanger/10 text-slaDanger border-slaDanger/20',
+    const inputCls = "w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder:text-textDim text-sm transition-all";
+
+    const prioridadMap = {
+        Baja:  { active: 'border-primary/50 bg-primary/10 text-primary', dot: 'bg-primary' },
+        Media: { active: 'border-slaWarning/50 bg-slaWarning/10 text-slaWarning', dot: 'bg-slaWarning' },
+        Alta:  { active: 'border-slaDanger/50 bg-slaDanger/10 text-slaDanger', dot: 'bg-slaDanger' },
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="glass-strong rounded-[20px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
+            <div className="glass-card border border-white/10 rounded-[20px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
 
                 {/* Header */}
-                <div className="px-6 py-4 border-b border-borderLight/50 flex justify-between items-center">
+                <div className="px-6 py-4 border-b border-white/5 flex justify-between items-center">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-secondary/20 to-secondary/5 border border-secondary/20 flex items-center justify-center">
                             {tipo === 'Interna' ? <Factory className="w-5 h-5 text-secondary" /> : <Building2 className="w-5 h-5 text-secondary" />}
                         </div>
                         <div>
-                            <h2 className="text-lg font-bold text-textMain">Nuevo Ticket PQRS</h2>
-                            <p className="text-xs text-textMuted">Completa la informacion del registro</p>
+                            <h2 className="text-base font-bold text-white">Nuevo Ticket PQRS</h2>
+                            <p className="text-[11px] text-textDim">Completa la informacion del registro</p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-2 text-textMuted hover:bg-slaDanger/10 hover:text-slaDanger rounded-xl transition-colors">
+                    <button onClick={onClose} className="p-2 text-textDim hover:bg-slaDanger/10 hover:text-red-400 rounded-xl transition-colors">
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                {/* Form Content */}
-                <div className="p-6 overflow-y-auto flex-1">
+                {/* Form */}
+                <div className="p-6 overflow-y-auto flex-1 space-y-5">
                     {error && (
-                        <div className="mb-4 p-3 bg-slaDanger/10 text-slaDanger rounded-kos text-sm border border-slaDanger/20 font-medium">
+                        <div className="p-3 bg-slaDanger/10 text-red-400 rounded-xl text-sm border border-slaDanger/20">
                             {error}
                         </div>
                     )}
 
                     <form id="pqrs-form" onSubmit={handleSubmit} className="space-y-5">
 
-                        {/* Tipo selector */}
+                        {/* Tipo */}
                         <div>
-                            <label className="block text-sm font-semibold text-textMain mb-2">Tipo de Registro</label>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Tipo de Registro</label>
                             <div className="grid grid-cols-2 gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setTipo('Externa')}
-                                    className={`p-3 rounded-xl border-2 text-sm font-semibold transition-all flex items-center gap-2 justify-center ${
-                                        tipo === 'Externa'
-                                            ? 'border-primary bg-primary/10 text-primary'
-                                            : 'border-borderLight text-textMuted hover:border-primary/30'
-                                    }`}
-                                >
-                                    <Building2 className="w-4 h-4" /> Externa (Cliente)
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setTipo('Interna')}
-                                    className={`p-3 rounded-xl border-2 text-sm font-semibold transition-all flex items-center gap-2 justify-center ${
-                                        tipo === 'Interna'
-                                            ? 'border-primary bg-primary/10 text-primary'
-                                            : 'border-borderLight text-textMuted hover:border-primary/30'
-                                    }`}
-                                >
-                                    <Factory className="w-4 h-4" /> Interna (Calidad)
-                                </button>
+                                {['Externa', 'Interna'].map(t => (
+                                    <button
+                                        key={t}
+                                        type="button"
+                                        onClick={() => setTipo(t)}
+                                        className={`p-3.5 rounded-xl border-2 text-sm font-semibold transition-all flex items-center gap-2 justify-center ${
+                                            tipo === t
+                                                ? 'border-primary/50 bg-primary/10 text-white'
+                                                : 'border-white/10 bg-white/5 text-textMuted hover:border-white/20 hover:text-white'
+                                        }`}
+                                    >
+                                        {t === 'Externa' ? <Building2 className="w-4 h-4" /> : <Factory className="w-4 h-4" />}
+                                        {t === 'Externa' ? 'Externa (Cliente)' : 'Interna (Calidad)'}
+                                    </button>
+                                ))}
                             </div>
                         </div>
 
                         {/* Prioridad */}
                         <div>
-                            <label className="block text-sm font-semibold text-textMain mb-2">Nivel de Prioridad</label>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Nivel de Prioridad</label>
                             <div className="grid grid-cols-3 gap-3">
                                 {['Baja', 'Media', 'Alta'].map(p => (
                                     <button
                                         key={p}
                                         type="button"
                                         onClick={() => setPrioridad(p)}
-                                        className={`p-2.5 rounded-xl border-2 text-sm font-semibold transition-all ${
+                                        className={`p-3 rounded-xl border-2 text-sm font-semibold transition-all flex items-center gap-2 justify-center ${
                                             prioridad === p
-                                                ? `${prioridadColors[p]} border-current`
-                                                : 'border-borderLight text-textMuted hover:border-primary/30'
+                                                ? prioridadMap[p].active
+                                                : 'border-white/10 bg-white/5 text-textMuted hover:border-white/20 hover:text-white'
                                         }`}
                                     >
+                                        <div className={`w-2 h-2 rounded-full ${prioridad === p ? prioridadMap[p].dot : 'bg-textDim'}`}></div>
                                         {p}
                                     </button>
                                 ))}
@@ -137,116 +148,120 @@ const PqrsForm = ({ onClose, onSuccess }) => {
 
                         {/* Titulo */}
                         <div>
-                            <label className="block text-sm font-semibold text-textMain mb-2">Titulo del Reporte</label>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Titulo del Reporte</label>
                             <input
                                 type="text" required
                                 value={titulo} onChange={(e) => setTitulo(e.target.value)}
                                 placeholder="Ej. Vasos defectuosos en el ultimo lote"
-                                className="w-full px-4 py-3 border border-borderLight rounded-kos bg-white/60 text-sm transition-all"
+                                className={inputCls}
                             />
                         </div>
 
                         {/* Descripcion */}
                         <div>
-                            <label className="block text-sm font-semibold text-textMain mb-2">Descripcion Detallada</label>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Descripcion Detallada</label>
                             <textarea
                                 required rows="3"
                                 value={descripcion} onChange={(e) => setDescripcion(e.target.value)}
                                 placeholder="Describe que ocurrio, donde y por que se realiza este registro..."
-                                className="w-full px-4 py-3 border border-borderLight rounded-kos bg-white/60 text-sm transition-all resize-none"
+                                className={`${inputCls} resize-none`}
                             />
                         </div>
 
-                        <div className="border-t border-borderLight/50 pt-5">
-                            {/* Campos condicionales */}
+                        <div className="border-t border-white/5 pt-5">
                             {tipo === 'Externa' ? (
                                 <div className="space-y-4">
                                     <h3 className="text-xs font-bold text-textMuted uppercase tracking-widest flex items-center gap-2">
-                                        <Building2 className="w-3.5 h-3.5" /> Informacion del Cliente
+                                        <Building2 className="w-3.5 h-3.5 text-primary" /> Informacion del Cliente
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-medium text-textMain mb-1">Nombre / Razon Social</label>
-                                            <input
-                                                type="text" required
-                                                value={clienteNombre} onChange={(e) => setClienteNombre(e.target.value)}
-                                                className="w-full px-4 py-2.5 border border-borderLight rounded-kos bg-white/60 text-sm"
-                                            />
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Nombre / Razon Social</label>
+                                            <input type="text" required value={clienteNombre} onChange={(e) => setClienteNombre(e.target.value)} className={inputCls} />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-textMain mb-1">Documento / NIT</label>
-                                            <input
-                                                type="text"
-                                                value={clienteDocumento} onChange={(e) => setClienteDocumento(e.target.value)}
-                                                className="w-full px-4 py-2.5 border border-borderLight rounded-kos bg-white/60 text-sm"
-                                            />
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Documento / NIT</label>
+                                            <input type="text" value={clienteDocumento} onChange={(e) => setClienteDocumento(e.target.value)} className={inputCls} />
                                         </div>
                                         <div className="md:col-span-2">
-                                            <label className="block text-sm font-medium text-textMain mb-1">N&ordm; Orden de Compra (Opcional)</label>
-                                            <input
-                                                type="text"
-                                                value={ordenCompra} onChange={(e) => setOrdenCompra(e.target.value)}
-                                                className="w-full px-4 py-2.5 border border-borderLight rounded-kos bg-white/60 text-sm"
-                                            />
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">N Orden de Compra (Opcional)</label>
+                                            <input type="text" value={ordenCompra} onChange={(e) => setOrdenCompra(e.target.value)} className={inputCls} />
                                         </div>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="space-y-4">
                                     <h3 className="text-xs font-bold text-textMuted uppercase tracking-widest flex items-center gap-2">
-                                        <Factory className="w-3.5 h-3.5" /> Informacion de Produccion
+                                        <Factory className="w-3.5 h-3.5 text-primary" /> Informacion de Produccion
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-medium text-textMain mb-1">Lote de Produccion</label>
-                                            <input
-                                                type="text"
-                                                value={loteProduccion} onChange={(e) => setLoteProduccion(e.target.value)}
-                                                placeholder="Ej. L-2053A"
-                                                className="w-full px-4 py-2.5 border border-borderLight rounded-kos bg-white/60 text-sm"
-                                            />
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Lote de Produccion</label>
+                                            <input type="text" value={loteProduccion} onChange={(e) => setLoteProduccion(e.target.value)} placeholder="Ej. L-2053A" className={inputCls} />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-textMain mb-1">Area que Detecta</label>
-                                            <input
-                                                type="text" required
-                                                value={areaDetecta} onChange={(e) => setAreaDetecta(e.target.value)}
-                                                placeholder="Ej. Bodega, Impresion, Empaque"
-                                                className="w-full px-4 py-2.5 border border-borderLight rounded-kos bg-white/60 text-sm"
-                                            />
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Area que Detecta</label>
+                                            <input type="text" required value={areaDetecta} onChange={(e) => setAreaDetecta(e.target.value)} placeholder="Ej. Bodega, Impresion, Empaque" className={inputCls} />
                                         </div>
                                     </div>
                                 </div>
+                            )}
+                        </div>
+
+                        {/* Adjuntos */}
+                        <div className="border-t border-white/5 pt-5">
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2 flex items-center gap-2">
+                                <Paperclip className="w-3.5 h-3.5" /> Documentos Adjuntos (opcional)
+                            </label>
+                            <div
+                                className="border-2 border-dashed border-white/10 rounded-xl p-4 hover:border-primary/30 transition-colors cursor-pointer text-center"
+                                onClick={() => fileInputRef.current?.click()}
+                            >
+                                <FileText className="w-6 h-6 text-textDim mx-auto mb-1" />
+                                <p className="text-xs text-textDim">Haz clic para seleccionar archivos</p>
+                                <p className="text-[10px] text-textDim mt-0.5">PDF, Word, Excel, Imagen — max 20 MB c/u</p>
+                            </div>
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                multiple
+                                className="hidden"
+                                accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.jpg,.jpeg,.png,.gif,.webp"
+                                onChange={handleFilesChange}
+                            />
+                            {files.length > 0 && (
+                                <ul className="mt-3 space-y-2">
+                                    {files.map((f, i) => (
+                                        <li key={i} className="flex items-center justify-between px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-sm">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <FileText className="w-4 h-4 text-primary flex-shrink-0" />
+                                                <span className="text-textMuted truncate">{f.name}</span>
+                                                <span className="text-textDim text-xs flex-shrink-0">({(f.size / 1024).toFixed(0)} KB)</span>
+                                            </div>
+                                            <button type="button" onClick={() => removeFile(i)} className="p-1 text-textDim hover:text-red-400 transition-colors flex-shrink-0">
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
                             )}
                         </div>
                     </form>
                 </div>
 
                 {/* Footer */}
-                <div className="px-6 py-4 border-t border-borderLight/50 flex justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-5 py-2.5 font-medium text-textMuted hover:bg-gray-100 rounded-xl transition-colors text-sm"
-                    >
+                <div className="px-6 py-4 border-t border-white/5 flex justify-end gap-3">
+                    <button type="button" onClick={onClose} className="px-5 py-2.5 text-sm font-medium text-textMuted hover:bg-white/5 hover:text-white rounded-xl transition-colors">
                         Cancelar
                     </button>
                     <button
-                        type="submit"
-                        form="pqrs-form"
-                        disabled={loading}
-                        className="px-6 py-2.5 bg-gradient-to-r from-secondary to-secondary-dark text-white font-semibold rounded-xl transition-all flex items-center gap-2 disabled:opacity-70 hover:shadow-lg hover:shadow-secondary/25 text-sm"
+                        type="submit" form="pqrs-form" disabled={loading}
+                        className="px-6 py-2.5 bg-gradient-to-r from-secondary to-secondary-dark text-white font-semibold rounded-xl transition-all flex items-center gap-2 disabled:opacity-60 hover:shadow-glow-orange text-sm"
                     >
                         {loading ? (
-                            <>
-                                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                Guardando...
-                            </>
+                            <><div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div> Guardando...</>
                         ) : (
-                            <>
-                                Crear Registro
-                                <Send className="w-4 h-4" />
-                            </>
+                            <>Crear Registro <Send className="w-4 h-4" /></>
                         )}
                     </button>
                 </div>

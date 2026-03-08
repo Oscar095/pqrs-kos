@@ -14,8 +14,7 @@ app.use(express.json());
 
 import authRoutes from './routes/authRoutes.js';
 import pqrsRoutes from './routes/pqrsRoutes.js';
-
-// ...
+import usersRoutes from './routes/usersRoutes.js';
 
 // Routes Placeholder
 app.get('/api/health', (req, res) => {
@@ -25,6 +24,7 @@ app.get('/api/health', (req, res) => {
 // Register routes
 app.use('/api/auth', authRoutes);
 app.use('/api/pqrs', pqrsRoutes);
+app.use('/api/users', usersRoutes);
 
 // Start server and connect to DB
 const startServer = async () => {

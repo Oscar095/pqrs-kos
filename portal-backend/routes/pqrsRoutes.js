@@ -1,26 +1,42 @@
 import express from 'express';
-import { createPqrs, getPqrsList, getPqrsById, updatePqrsStatus, addComment } from '../controllers/pqrsController.js';
+import multer from 'multer';
+import { createPqrs, getPqrsList, getPqrsById, updatePqrsStatus, addComment, getAttachmentUrl } from '../controllers/pqrsController.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// All PQRS routes require authentication
+// Multer con memory storage - archivos se suben directamente a Azure Blob
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 20 * 1024 * 1024 }, // 20 MB max por archivo
+    fileFilter: (req, file, cb) => {
+        const allowed = [
+            'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+            'application/pdf', 'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'text/plain'
+        ];
+        if (allowed.includes(file.mimetype)) {
+            cb(null, true);
+        } else {
+            cb(new Error('Tipo de archivo no permitido'));
+        }
+    }
+});
+
 router.use(verifyToken);
 
-// Create PQRS (Everyone except rule 4-Consulta can create in some shape, UI handles specific forms)
-// For strict RBAC, you could pass requireRole([1, 2, 3, 5]) 
-router.post('/', requireRole([1, 2, 3, 5]), createPqrs);
+// Attachment URL (antes de /:id para evitar conflicto de rutas)
+router.get('/attachments/:id/url', getAttachmentUrl);
 
-// Get list (Everyone can view but controller filters based on role)
+// Create PQRS con adjuntos opcionales
+router.post('/', requireRole([1, 2, 3, 5]), upload.array('attachments', 10), createPqrs);
+
 router.get('/', getPqrsList);
-
-// Get Details & History
 router.get('/:id', getPqrsById);
-
-// Update Status (Admin, Gestor Externo, Gestor Interno)
 router.put('/:id/status', requireRole([1, 2, 3]), updatePqrsStatus);
-
-// Add Comment (Everyone except Consulta)
-router.post('/:id/comment', requireRole([1, 2, 3, 5]), addComment);
+router.post('/:id/comment', requireRole([1, 2, 3, 5]), upload.array('attachments', 5), addComment);
 
 export default router;

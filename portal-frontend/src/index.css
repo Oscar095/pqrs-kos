@@ -210,6 +210,16 @@ body {
 }
 .sla-pulse { animation: slaPulse 2s ease-in-out infinite; }
 
+/* ── Native select dark theme ── */
+select {
+  background: #1e2d3d;
+  color: #f1f5f9;
+}
+select option {
+  background: #1e2d3d;
+  color: #f1f5f9;
+}
+
 /* ── Focus ring ── */
 input:focus, select:focus, textarea:focus {
   outline: none;

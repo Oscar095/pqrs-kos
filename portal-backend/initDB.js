@@ -40,9 +40,16 @@ const initTables = async () => {
         Email NVARCHAR(100) UNIQUE NOT NULL,
         PasswordHash NVARCHAR(255) NOT NULL,
         RoleId INT FOREIGN KEY REFERENCES PQRS_Roles(Id),
+        Modules NVARCHAR(500) NULL,
         IsActive BIT DEFAULT 1,
         CreatedAt DATETIME DEFAULT GETDATE()
       );
+    `);
+
+        // Add Modules column if it doesn't exist (for existing DBs)
+        await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Users' AND COLUMN_NAME='Modules')
+        ALTER TABLE PQRS_Users ADD Modules NVARCHAR(500) NULL;
     `);
         console.log('PQRS_Users table ensured.');
 
@@ -86,6 +93,22 @@ const initTables = async () => {
       );
     `);
         console.log('PQRS_History table ensured.');
+
+        // Create PQRS_Attachments Table
+        await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Attachments' AND xtype='U')
+      CREATE TABLE PQRS_Attachments (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        TicketId INT FOREIGN KEY REFERENCES PQRS_Tickets(Id) NOT NULL,
+        UploadedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NOT NULL,
+        FileName NVARCHAR(255) NOT NULL,
+        StoredName NVARCHAR(255) NOT NULL,
+        MimeType NVARCHAR(100),
+        FileSize INT,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+        console.log('PQRS_Attachments table ensured.');
 
         console.log('All Database Schema initialization complete.');
         process.exit(0);

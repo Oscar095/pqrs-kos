@@ -5,7 +5,7 @@ const createAdmin = async () => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 name: 'Admin Principal',
-                email: 'admin@kosxpress.com',
+                email: 'admin@koscolombia.com',
                 password: 'admin' // Cambiar en producción
             })
         });

@@ -15,7 +15,7 @@ export const login = async (req, res) => {
         const result = await pool.request()
             .input('Email', sql.NVARCHAR, email)
             .query(`
-        SELECT u.Id, u.Name, u.Email, u.PasswordHash, u.RoleId, r.Name as RoleName, u.IsActive 
+        SELECT u.Id, u.Name, u.Email, u.PasswordHash, u.RoleId, r.Name as RoleName, u.IsActive, u.Modules
         FROM PQRS_Users u
         INNER JOIN PQRS_Roles r ON u.RoleId = r.Id
         WHERE u.Email = @Email
@@ -36,14 +36,23 @@ export const login = async (req, res) => {
             return res.status(401).json({ message: 'Credenciales inválidas' });
         }
 
+        // Admin siempre tiene todos los modulos
+        const ALL_MODULES = ['dashboard', 'pqrs_externas', 'pqrs_internas', 'usuarios'];
+        const modules = user.RoleId === 1
+            ? ALL_MODULES
+            : (user.Modules ? user.Modules.split(',').map(m => m.trim()).filter(Boolean) : []);
+
         // Generate token
         const token = jwt.sign(
-            { userId: user.Id, roleId: user.RoleId, email: user.Email, roleName: user.RoleName, name: user.Name },
+            { userId: user.Id, roleId: user.RoleId, email: user.Email, roleName: user.RoleName, name: user.Name, modules },
             process.env.JWT_SECRET,
             { expiresIn: '12h' }
         );
 
-        res.json({ token, user: { id: user.Id, name: user.Name, email: user.Email, roleId: user.RoleId, roleName: user.RoleName } });
+        res.json({
+            token,
+            user: { id: user.Id, name: user.Name, email: user.Email, roleId: user.RoleId, roleName: user.RoleName, modules }
+        });
 
     } catch (error) {
         console.error('Login error:', error);

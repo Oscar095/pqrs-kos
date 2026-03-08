@@ -1,4 +1,17 @@
 import { sql, connectDB } from '../config/db.js';
+import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
+import { v4 as uuidv4 } from 'uuid';
+import dotenv from 'dotenv';
+dotenv.config();
+
+const getBlobContainerClient = () => {
+    const blobServiceClient = BlobServiceClient.fromConnectionString(
+        process.env.AZURE_STORAGE_CONNECTION_STRING
+    );
+    return blobServiceClient.getContainerClient(
+        process.env.AZURE_PQRS_CONTAINER || 'pqrs-attachments'
+    );
+};
 
 export const createPqrs = async (req, res) => {
     try {
@@ -44,6 +57,34 @@ export const createPqrs = async (req, res) => {
         VALUES (@TicketId, @UserId, @ActionType, @Comment)
       `);
 
+        // Upload attachments to Azure Blob if any
+        if (req.files && req.files.length > 0) {
+            const containerClient = getBlobContainerClient();
+            // Ensure container exists
+            await containerClient.createIfNotExists({ access: 'blob' });
+
+            for (const file of req.files) {
+                const storedName = `${ticketId}/${uuidv4()}-${file.originalname}`;
+                const blockBlobClient = containerClient.getBlockBlobClient(storedName);
+
+                await blockBlobClient.uploadData(file.buffer, {
+                    blobHTTPHeaders: { blobContentType: file.mimetype }
+                });
+
+                await pool.request()
+                    .input('TicketId', sql.INT, ticketId)
+                    .input('UploadedByUserId', sql.INT, userId)
+                    .input('FileName', sql.NVARCHAR, file.originalname)
+                    .input('StoredName', sql.NVARCHAR, storedName)
+                    .input('MimeType', sql.NVARCHAR, file.mimetype)
+                    .input('FileSize', sql.INT, file.size)
+                    .query(`
+            INSERT INTO PQRS_Attachments (TicketId, UploadedByUserId, FileName, StoredName, MimeType, FileSize)
+            VALUES (@TicketId, @UploadedByUserId, @FileName, @StoredName, @MimeType, @FileSize)
+          `);
+            }
+        }
+
         res.status(201).json({ message: 'PQRS creada exitosamente', ticketId });
     } catch (error) {
         console.error('Error creating PQRS:', error);
@@ -54,20 +95,17 @@ export const createPqrs = async (req, res) => {
 export const getPqrsList = async (req, res) => {
     try {
         const { tipo, estado } = req.query;
-        let queryParams = '';
         const pool = await connectDB();
         const request = pool.request();
 
         let sqlQuery = `
-      SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName 
+      SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName
       FROM PQRS_Tickets t
       LEFT JOIN PQRS_Users u ON t.CreatedByUserId = u.Id
       LEFT JOIN PQRS_Users a ON t.AssignedToUserId = a.Id
       WHERE 1=1
     `;
 
-        // Filtros basados en el rol (opcionalmente) -> aquí todos ven todo si llegan hasta el endpoint, 
-        // peo podríamos filtrar si es Operador para que solo vea los de él
         if (req.user.roleId === 5) { // Operador
             sqlQuery += ` AND t.CreatedByUserId = @UserId `;
             request.input('UserId', sql.INT, req.user.userId);
@@ -101,7 +139,7 @@ export const getPqrsById = async (req, res) => {
         const ticketRes = await pool.request()
             .input('Id', sql.INT, id)
             .query(`
-        SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName 
+        SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName
         FROM PQRS_Tickets t
         LEFT JOIN PQRS_Users u ON t.CreatedByUserId = u.Id
         LEFT JOIN PQRS_Users a ON t.AssignedToUserId = a.Id
@@ -115,16 +153,27 @@ export const getPqrsById = async (req, res) => {
         const historyRes = await pool.request()
             .input('Id', sql.INT, id)
             .query(`
-        SELECT h.*, u.Name as UserName, u.Email 
+        SELECT h.*, u.Name as UserName, u.Email
         FROM PQRS_History h
         JOIN PQRS_Users u ON h.UserId = u.Id
         WHERE h.TicketId = @Id
         ORDER BY h.CreatedAt ASC
       `);
 
+        const attachmentsRes = await pool.request()
+            .input('Id', sql.INT, id)
+            .query(`
+        SELECT a.Id, a.FileName, a.StoredName, a.MimeType, a.FileSize, a.CreatedAt, u.Name as UploadedByName
+        FROM PQRS_Attachments a
+        JOIN PQRS_Users u ON a.UploadedByUserId = u.Id
+        WHERE a.TicketId = @Id
+        ORDER BY a.CreatedAt ASC
+      `);
+
         res.json({
             ticket: ticketRes.recordset[0],
-            history: historyRes.recordset
+            history: historyRes.recordset,
+            attachments: attachmentsRes.recordset
         });
     } catch (error) {
         console.error('Error fetching PQRS Details:', error);
@@ -144,7 +193,6 @@ export const updatePqrsStatus = async (req, res) => {
 
         const pool = await connectDB();
 
-        // Check ticket exists
         const checkItem = await pool.request().input('Id', sql.INT, id).query('SELECT Estado FROM PQRS_Tickets WHERE Id = @Id');
         if (checkItem.recordset.length === 0) return res.status(404).json({ message: 'Ticket no encontrado' });
 
@@ -158,7 +206,6 @@ export const updatePqrsStatus = async (req, res) => {
             .input('Id', sql.INT, id)
             .query(`UPDATE PQRS_Tickets SET Estado = @Estado, UpdatedAt = GETDATE() ${ClosedAtQuery} WHERE Id = @Id`);
 
-        // Log history
         await pool.request()
             .input('TicketId', sql.INT, id)
             .input('UserId', sql.INT, userId)
@@ -182,22 +229,85 @@ export const addComment = async (req, res) => {
         const { Comment } = req.body;
         const userId = req.user.userId;
 
-        if (!Comment) return res.status(400).json({ message: 'Comentario no puede estar vacío' });
+        const hasFiles = req.files && req.files.length > 0;
+        if (!Comment && !hasFiles) {
+            return res.status(400).json({ message: 'El comentario no puede estar vacío' });
+        }
 
         const pool = await connectDB();
         await pool.request()
             .input('TicketId', sql.INT, id)
             .input('UserId', sql.INT, userId)
             .input('ActionType', sql.NVARCHAR, 'Comentario')
-            .input('Comment', sql.NVARCHAR, Comment)
+            .input('Comment', sql.NVARCHAR, Comment || '')
             .query(`
         INSERT INTO PQRS_History (TicketId, UserId, ActionType, Comment)
         VALUES (@TicketId, @UserId, @ActionType, @Comment)
       `);
+
+        // Upload adjuntos al comentario si existen
+        if (hasFiles) {
+            const containerClient = getBlobContainerClient();
+            await containerClient.createIfNotExists({ access: 'blob' });
+
+            for (const file of req.files) {
+                const storedName = `${id}/${uuidv4()}-${file.originalname}`;
+                const blockBlobClient = containerClient.getBlockBlobClient(storedName);
+
+                await blockBlobClient.uploadData(file.buffer, {
+                    blobHTTPHeaders: { blobContentType: file.mimetype }
+                });
+
+                await pool.request()
+                    .input('TicketId', sql.INT, id)
+                    .input('UploadedByUserId', sql.INT, userId)
+                    .input('FileName', sql.NVARCHAR, file.originalname)
+                    .input('StoredName', sql.NVARCHAR, storedName)
+                    .input('MimeType', sql.NVARCHAR, file.mimetype)
+                    .input('FileSize', sql.INT, file.size)
+                    .query(`
+            INSERT INTO PQRS_Attachments (TicketId, UploadedByUserId, FileName, StoredName, MimeType, FileSize)
+            VALUES (@TicketId, @UploadedByUserId, @FileName, @StoredName, @MimeType, @FileSize)
+          `);
+            }
+        }
 
         res.json({ message: 'Comentario agregado' });
     } catch (error) {
         console.error('Error adding comment:', error);
         res.status(500).json({ message: 'Error al agregar comentario' });
     }
-}
+};
+
+export const getAttachmentUrl = async (req, res) => {
+    try {
+        const { id } = req.params; // attachment id
+        const pool = await connectDB();
+
+        const result = await pool.request()
+            .input('Id', sql.INT, id)
+            .query('SELECT StoredName, FileName, MimeType FROM PQRS_Attachments WHERE Id = @Id');
+
+        if (result.recordset.length === 0) {
+            return res.status(404).json({ message: 'Adjunto no encontrado' });
+        }
+
+        const { StoredName, FileName, MimeType } = result.recordset[0];
+        const containerClient = getBlobContainerClient();
+        const blockBlobClient = containerClient.getBlockBlobClient(StoredName);
+
+        // Generate SAS URL valid for 15 minutes
+        const expiresOn = new Date();
+        expiresOn.setMinutes(expiresOn.getMinutes() + (parseInt(process.env.AZURE_SAS_EXPIRY_MIN) || 15));
+
+        const sasUrl = await blockBlobClient.generateSasUrl({
+            permissions: BlobSASPermissions.parse('r'),
+            expiresOn
+        });
+
+        res.json({ url: sasUrl, fileName: FileName, mimeType: MimeType });
+    } catch (error) {
+        console.error('Error getting attachment URL:', error);
+        res.status(500).json({ message: 'Error al obtener el adjunto' });
+    }
+};

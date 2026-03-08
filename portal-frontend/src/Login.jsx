@@ -13,13 +13,8 @@ const Login = ({ onLogin }) => {
         e.preventDefault();
         setLoading(true);
         setError('');
-
         try {
-            const response = await axios.post('http://localhost:4000/api/auth/login', {
-                email,
-                password
-            });
-
+            const response = await axios.post('http://localhost:4000/api/auth/login', { email, password });
             const { token, user } = response.data;
             localStorage.setItem('token', token);
             onLogin(user);
@@ -31,97 +26,97 @@ const Login = ({ onLogin }) => {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-            {/* Animated Orbs */}
+        <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden noise-overlay">
+            {/* Background */}
+            <div className="mesh-bg"></div>
             <div className="bg-orb orb-blue"></div>
             <div className="bg-orb orb-orange"></div>
 
-            {/* Login Card */}
-            <div className="glass-strong p-10 rounded-[24px] w-full max-w-md relative z-10 hover-lift">
+            {/* Card */}
+            <div className="relative z-10 w-full max-w-md">
 
-                {/* Logo + Title */}
+                {/* Logo header outside card */}
                 <div className="text-center mb-8">
-                    <img
-                        src="/logo-kos.png"
-                        alt="KosXpress"
-                        className="h-16 mx-auto mb-4 drop-shadow-md"
-                    />
-                    <div className="inline-block px-4 py-1.5 rounded-full text-sm font-semibold text-primary bg-primary/10 border border-primary/20 mb-3">
-                        Portal PQRS
+                    <div className="inline-flex items-center justify-center w-20 h-20 rounded-[24px] bg-gradient-to-br from-primary to-secondary shadow-2xl shadow-primary/30 mb-5">
+                        <img src="/logo-kos.png" alt="Kos Colombia" className="h-12 brightness-0 invert" />
                     </div>
-                    <p className="text-textMuted text-sm">
-                        Gesti&oacute;n de Peticiones, Quejas, Reclamos y Sugerencias
-                    </p>
+                    <h1 className="text-3xl font-extrabold text-white">Kos Colombia</h1>
+                    <div className="inline-flex items-center gap-2 mt-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20">
+                        <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></div>
+                        <span className="text-xs font-semibold text-primary tracking-widest uppercase">Portal PQRS</span>
+                    </div>
                 </div>
 
-                {/* Error Message */}
-                {error && (
-                    <div className="bg-slaDanger/10 border border-slaDanger/30 text-slaDanger px-4 py-3 rounded-kos mb-6 text-sm text-center font-medium">
-                        {error}
-                    </div>
-                )}
+                {/* Form card */}
+                <div className="glass-card rounded-[24px] p-8 border border-white/10">
 
-                {/* Form */}
-                <form onSubmit={handleSubmit} className="space-y-5">
-                    <div>
-                        <label className="block text-sm font-semibold text-textMain mb-2">
-                            Correo Electr&oacute;nico
-                        </label>
-                        <input
-                            type="email"
-                            required
-                            className="w-full px-4 py-3 rounded-kos border border-borderLight bg-white/70 backdrop-blur-sm text-textMain placeholder:text-textMuted/60 transition-all"
-                            placeholder="tu@kosxpress.com"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-semibold text-textMain mb-2">
-                            Contrase&ntilde;a
-                        </label>
-                        <div className="relative">
-                            <input
-                                type={showPassword ? 'text' : 'password'}
-                                required
-                                className="w-full px-4 py-3 pr-11 rounded-kos border border-borderLight bg-white/70 backdrop-blur-sm text-textMain placeholder:text-textMuted/60 transition-all"
-                                placeholder="Ingresa tu contrase&#241;a"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-textMuted hover:text-primary transition-colors"
-                            >
-                                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                            </button>
+                    {error && (
+                        <div className="bg-slaDanger/10 border border-slaDanger/25 text-red-400 px-4 py-3 rounded-2xl mb-6 text-sm text-center font-medium">
+                            {error}
                         </div>
-                    </div>
+                    )}
 
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full bg-gradient-to-r from-primary to-primary-dark hover:shadow-lg text-white font-bold py-3.5 px-4 rounded-kos transition-all flex items-center justify-center gap-2 group disabled:opacity-70 disabled:cursor-not-allowed"
-                    >
-                        {loading ? (
-                            <>
-                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                Ingresando...
-                            </>
-                        ) : (
-                            <>
-                                Iniciar Sesion
-                                <LogIn className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                            </>
-                        )}
-                    </button>
-                </form>
+                    <form onSubmit={handleSubmit} className="space-y-5">
+                        <div>
+                            <label className="block text-sm font-semibold text-textMuted mb-2">
+                                Correo Electronico
+                            </label>
+                            <input
+                                type="email"
+                                required
+                                className="w-full px-4 py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white placeholder:text-textDim text-sm transition-all"
+                                placeholder="tu@koscolombia.com"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                            />
+                        </div>
 
-                <p className="text-center text-xs text-textMuted mt-6">
-                    &copy; {new Date().getFullYear()} Kos Xpress &mdash; Todos los derechos reservados
-                </p>
+                        <div>
+                            <label className="block text-sm font-semibold text-textMuted mb-2">
+                                Contrasena
+                            </label>
+                            <div className="relative">
+                                <input
+                                    type={showPassword ? 'text' : 'password'}
+                                    required
+                                    className="w-full px-4 py-3.5 pr-12 rounded-2xl bg-white/5 border border-white/10 text-white placeholder:text-textDim text-sm transition-all"
+                                    placeholder="Ingresa tu contrasena"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPassword(!showPassword)}
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-textDim hover:text-primary transition-colors"
+                                >
+                                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                </button>
+                            </div>
+                        </div>
+
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="w-full bg-gradient-to-r from-primary to-primary-dark text-white font-bold py-4 px-4 rounded-2xl transition-all flex items-center justify-center gap-2 group disabled:opacity-60 hover:shadow-glow-blue mt-2"
+                        >
+                            {loading ? (
+                                <>
+                                    <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                                    Ingresando...
+                                </>
+                            ) : (
+                                <>
+                                    Iniciar Sesion
+                                    <LogIn className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                                </>
+                            )}
+                        </button>
+                    </form>
+
+                    <p className="text-center text-xs text-textDim mt-6">
+                        &copy; {new Date().getFullYear()} Kos Xpress &mdash; Gestion de Calidad y PQRS
+                    </p>
+                </div>
             </div>
         </div>
     );
