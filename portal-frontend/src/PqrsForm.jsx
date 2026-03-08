@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import axios from 'axios';
 import { X, Send, Building2, Factory, Paperclip, FileText, Trash2 } from 'lucide-react';
 
-const API = 'http://localhost:4000/api';
+const API = '/api';
 
 const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [tipo, setTipo] = useState(tipoDefault);

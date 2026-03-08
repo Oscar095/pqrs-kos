@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2 } from 'lucide-react';
 
-const API = 'http://localhost:4000/api';
+const API = '/api';
 
 const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const [ticket, setTicket] = useState(null);
@@ -358,7 +358,7 @@ const AttachmentItem = ({ att }) => {
     const handleDownload = async () => {
         setDownloading(true);
         try {
-            const res = await axios.get(`http://localhost:4000/api/pqrs/attachments/${att.Id}/url`, {
+            const res = await axios.get(`/api/pqrs/attachments/${att.Id}/url`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
             });
             const link = document.createElement('a');

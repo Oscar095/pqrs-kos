@@ -1,7 +1,13 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import { existsSync } from 'fs';
 import { sql, connectDB } from './config/db.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 dotenv.config();
 
@@ -25,6 +31,15 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/pqrs', pqrsRoutes);
 app.use('/api/users', usersRoutes);
+
+// Serve React frontend static files
+const publicDir = join(__dirname, 'public');
+if (existsSync(publicDir)) {
+    app.use(express.static(publicDir));
+    app.get('*', (req, res) => {
+        res.sendFile(join(publicDir, 'index.html'));
+    });
+}
 
 // Start server and connect to DB
 const startServer = async () => {

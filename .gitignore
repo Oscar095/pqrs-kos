@@ -114,7 +114,11 @@ Thumbs.db
 
 # Vite / Frontend build
 dist-ssr/
+portal-frontend/dist/
 *.local
+
+# Include backend public (built frontend)
+!portal-backend/public/
 
 # IDEs and Editors
 .vscode/

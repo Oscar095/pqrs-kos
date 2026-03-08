@@ -14,7 +14,7 @@ const Login = ({ onLogin }) => {
         setLoading(true);
         setError('');
         try {
-            const response = await axios.post('http://localhost:4000/api/auth/login', { email, password });
+            const response = await axios.post('/api/auth/login', { email, password });
             const { token, user } = response.data;
             localStorage.setItem('token', token);
             onLogin(user);

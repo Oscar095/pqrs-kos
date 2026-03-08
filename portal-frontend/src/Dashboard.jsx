@@ -10,7 +10,7 @@ import PqrsForm from './PqrsForm';
 import PqrsDetail from './PqrsDetail';
 import UsersAdmin from './UsersAdmin';
 
-const API = 'http://localhost:4000/api';
+const API = '/api';
 
 const Dashboard = ({ user, onLogout }) => {
     const [activeTab, setActiveTab] = useState(() => {
