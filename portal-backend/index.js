@@ -34,12 +34,15 @@ app.use('/api/users', usersRoutes);
 
 // Serve React frontend static files
 const publicDir = join(__dirname, 'public');
-if (existsSync(publicDir)) {
-    app.use(express.static(publicDir));
-    app.get('*', (req, res) => {
-        res.sendFile(join(publicDir, 'index.html'));
-    });
-}
+const indexHtml = join(publicDir, 'index.html');
+app.use(express.static(publicDir));
+app.get('*', (req, res) => {
+    if (existsSync(indexHtml)) {
+        res.sendFile(indexHtml);
+    } else {
+        res.status(503).json({ error: 'Frontend not built. Please check deployment configuration.' });
+    }
+});
 
 // Start server and connect to DB
 const startServer = async () => {
