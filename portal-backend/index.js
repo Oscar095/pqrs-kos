@@ -44,17 +44,14 @@ app.use((req, res) => {
     }
 });
 
-// Start server and connect to DB
-const startServer = async () => {
+// Start HTTP server immediately so Azure health checks pass
+app.listen(PORT, async () => {
+    console.log(`Server running on port ${PORT}`);
     try {
         await connectDB();
-        app.listen(PORT, () => {
-            console.log(`Server running on port ${PORT}`);
-        });
+        console.log('Database connected successfully');
     } catch (error) {
-        console.error('Failed to start server:', error);
+        console.error('Failed to connect to database:', error);
         process.exit(1);
     }
-};
-
-startServer();
+});
