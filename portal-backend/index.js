@@ -36,7 +36,7 @@ app.use('/api/users', usersRoutes);
 const publicDir = join(__dirname, 'public');
 const indexHtml = join(publicDir, 'index.html');
 app.use(express.static(publicDir));
-app.get('*', (req, res) => {
+app.use((req, res) => {
     if (existsSync(indexHtml)) {
         res.sendFile(indexHtml);
     } else {
