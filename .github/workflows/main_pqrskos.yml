@@ -72,15 +72,19 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_7E71058F25D1428EA537E23330924BAB }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_3949F7DB3C6148E89FECF6C629679766 }}
 
-      - name: Set Azure App Settings (disable Oryx auto-build)
+      - name: Configure Azure App Service runtime and startup
         uses: azure/appservice-settings@v1
         with:
           app-name: 'pqrskos'
           app-settings-json: |
             [
-              { "name": "SCM_DO_BUILD_DURING_DEPLOYMENT", "value": "false" },
-              { "name": "WEBSITE_NODE_DEFAULT_VERSION", "value": "~20" }
+              { "name": "SCM_DO_BUILD_DURING_DEPLOYMENT", "value": "false" }
             ]
+          general-settings-json: |
+            {
+              "linuxFxVersion": "NODE|20-lts",
+              "appCommandLine": "node index.js"
+            }
 
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
@@ -88,4 +92,3 @@ jobs:
           app-name: 'pqrskos'
           slot-name: 'Production'
           package: release.zip
-          startup-command: 'node index.js'
