@@ -1,6 +1,6 @@
 import { sql, connectDB } from '../config/db.js';
 import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
-import { v4 as uuidv4 } from 'uuid';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -64,7 +64,7 @@ export const createPqrs = async (req, res) => {
             await containerClient.createIfNotExists({ access: 'blob' });
 
             for (const file of req.files) {
-                const storedName = `${ticketId}/${uuidv4()}-${file.originalname}`;
+                const storedName = `${ticketId}/${crypto.randomUUID()}-${file.originalname}`;
                 const blockBlobClient = containerClient.getBlockBlobClient(storedName);
 
                 await blockBlobClient.uploadData(file.buffer, {
@@ -251,7 +251,7 @@ export const addComment = async (req, res) => {
             await containerClient.createIfNotExists({ access: 'blob' });
 
             for (const file of req.files) {
-                const storedName = `${id}/${uuidv4()}-${file.originalname}`;
+                const storedName = `${id}/${crypto.randomUUID()}-${file.originalname}`;
                 const blockBlobClient = containerClient.getBlockBlobClient(storedName);
 
                 await blockBlobClient.uploadData(file.buffer, {
