@@ -3,7 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { existsSync } from 'fs';
+import { existsSync, readdirSync } from 'fs';
 import { sql, connectDB } from './config/db.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -22,9 +22,22 @@ import authRoutes from './routes/authRoutes.js';
 import pqrsRoutes from './routes/pqrsRoutes.js';
 import usersRoutes from './routes/usersRoutes.js';
 
-// Routes Placeholder
+// Health check + deployment diagnostics
 app.get('/api/health', (req, res) => {
-    res.json({ status: 'ok', message: 'PQRS Portal Backend is running' });
+    const publicDir = join(__dirname, 'public');
+    const indexExists = existsSync(join(publicDir, 'index.html'));
+    let publicFiles = [];
+    try { publicFiles = readdirSync(publicDir); } catch (e) { publicFiles = [`ERROR: ${e.message}`]; }
+    res.json({
+        status: 'ok',
+        message: 'PQRS Portal Backend is running',
+        cwd: process.cwd(),
+        __dirname,
+        publicDir,
+        indexHtmlExists: indexExists,
+        publicFiles,
+        nodeVersion: process.version
+    });
 });
 
 // Register routes
@@ -35,12 +48,28 @@ app.use('/api/users', usersRoutes);
 // Serve React frontend static files
 const publicDir = join(__dirname, 'public');
 const indexHtml = join(publicDir, 'index.html');
-app.use(express.static(publicDir));
-app.use((req, res) => {
+
+console.log('=== DEPLOYMENT INFO ===');
+console.log('__dirname:', __dirname);
+console.log('publicDir:', publicDir);
+console.log('index.html exists:', existsSync(indexHtml));
+try {
+    console.log('public/ contents:', readdirSync(publicDir));
+} catch (e) {
+    console.log('public/ directory NOT FOUND:', e.message);
+}
+console.log('=======================');
+
+if (existsSync(publicDir)) {
+    app.use(express.static(publicDir));
+}
+
+// SPA catch-all: serve index.html for any non-API route
+app.get('/{*path}', (req, res) => {
     if (existsSync(indexHtml)) {
         res.sendFile(indexHtml);
     } else {
-        res.status(503).json({ error: 'Frontend not built. Please check deployment configuration.' });
+        res.status(404).send('Frontend not deployed. Check /api/health for diagnostics.');
     }
 });
 
@@ -52,6 +81,5 @@ app.listen(PORT, async () => {
         console.log('Database connected successfully');
     } catch (error) {
         console.error('Failed to connect to database:', error);
-        process.exit(1);
     }
 });

@@ -29,6 +29,13 @@ jobs:
           npm install
           npm run build
 
+      - name: Verify frontend build
+        run: |
+          echo "=== portal-backend/public/ contents ==="
+          ls -la portal-backend/public/ || echo "ERROR: public/ not found!"
+          echo "=== Checking index.html ==="
+          test -f portal-backend/public/index.html && echo "index.html EXISTS" || echo "index.html MISSING!"
+
       - name: Install backend dependencies
         run: |
           cd portal-backend
@@ -37,7 +44,7 @@ jobs:
       - name: Zip artifact for deployment
         run: |
           cd portal-backend
-          zip -r ../release.zip .
+          zip -r ../release.zip . -x "node_modules/.cache/*"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
@@ -64,6 +71,16 @@ jobs:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_F8FBA0F8912A46B9A6A5AAA9963FC0A1 }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_7E71058F25D1428EA537E23330924BAB }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_3949F7DB3C6148E89FECF6C629679766 }}
+
+      - name: Set Azure App Settings (disable Oryx auto-build)
+        uses: azure/appservice-settings@v1
+        with:
+          app-name: 'pqrskos'
+          app-settings-json: |
+            [
+              { "name": "SCM_DO_BUILD_DURING_DEPLOYMENT", "value": "false" },
+              { "name": "WEBSITE_NODE_DEFAULT_VERSION", "value": "~20" }
+            ]
 
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { UserPlus, Pencil, Power, X, Save, Shield, Check } from 'lucide-react';
 
-const API = 'http://localhost:4000/api';
+const API = '/api';
 
 const ALL_MODULES = [
     { key: 'dashboard', label: 'Dashboard' },
