@@ -18,12 +18,16 @@ export const createPqrs = async (req, res) => {
         const {
             Tipo, Prioridad = 'Media', Titulo, Descripcion,
             Cliente_Nombre = null, Cliente_Documento = null, OrdenCompra = null,
-            LoteProduccion = null, AreaDetecta = null
+            LoteProduccion = null, AreaDetecta = null,
+            TipoSolicitudId = null
         } = req.body;
         const userId = req.user.userId;
 
         if (!Tipo || !Titulo || !Descripcion) {
             return res.status(400).json({ message: 'Tipo, Titulo y Descripcion son obligatorios' });
+        }
+        if (!TipoSolicitudId) {
+            return res.status(400).json({ message: 'El Tipo de Solicitud es obligatorio' });
         }
 
         const pool = await connectDB();
@@ -37,11 +41,12 @@ export const createPqrs = async (req, res) => {
             .input('OrdenCompra', sql.NVARCHAR, OrdenCompra)
             .input('LoteProduccion', sql.NVARCHAR, LoteProduccion)
             .input('AreaDetecta', sql.NVARCHAR, AreaDetecta)
+            .input('TipoSolicitudId', sql.INT, parseInt(TipoSolicitudId) || null)
             .input('CreatedByUserId', sql.INT, userId)
             .query(`
-        INSERT INTO PQRS_Tickets (Tipo, Prioridad, Titulo, Descripcion, Cliente_Nombre, Cliente_Documento, OrdenCompra, LoteProduccion, AreaDetecta, CreatedByUserId)
+        INSERT INTO PQRS_Tickets (Tipo, Prioridad, Titulo, Descripcion, Cliente_Nombre, Cliente_Documento, OrdenCompra, LoteProduccion, AreaDetecta, TipoSolicitudId, CreatedByUserId)
         OUTPUT INSERTED.Id
-        VALUES (@Tipo, @Prioridad, @Titulo, @Descripcion, @Cliente_Nombre, @Cliente_Documento, @OrdenCompra, @LoteProduccion, @AreaDetecta, @CreatedByUserId)
+        VALUES (@Tipo, @Prioridad, @Titulo, @Descripcion, @Cliente_Nombre, @Cliente_Documento, @OrdenCompra, @LoteProduccion, @AreaDetecta, @TipoSolicitudId, @CreatedByUserId)
       `);
 
         const ticketId = result.recordset[0].Id;
@@ -220,6 +225,35 @@ export const updatePqrsStatus = async (req, res) => {
     } catch (error) {
         console.error('Error updating status:', error);
         res.status(500).json({ message: 'Error al actualizar el ticket' });
+    }
+};
+
+export const updateMotivoDetalle = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { MotivoDetalleId } = req.body;
+        const userId = req.user.userId;
+
+        const pool = await connectDB();
+        const check = await pool.request().input('Id', sql.INT, id).query('SELECT Id FROM PQRS_Tickets WHERE Id = @Id');
+        if (check.recordset.length === 0) return res.status(404).json({ message: 'Ticket no encontrado' });
+
+        await pool.request()
+            .input('MotivoDetalleId', sql.INT, MotivoDetalleId || null)
+            .input('Id', sql.INT, id)
+            .query(`UPDATE PQRS_Tickets SET MotivoDetalleId = @MotivoDetalleId, UpdatedAt = GETDATE() WHERE Id = @Id`);
+
+        await pool.request()
+            .input('TicketId', sql.INT, id)
+            .input('UserId', sql.INT, userId)
+            .input('ActionType', sql.NVARCHAR, 'Motivo Asignado')
+            .input('Comment', sql.NVARCHAR, MotivoDetalleId ? `Motivo detalle actualizado (Id: ${MotivoDetalleId})` : 'Motivo detalle removido')
+            .query(`INSERT INTO PQRS_History (TicketId, UserId, ActionType, Comment) VALUES (@TicketId, @UserId, @ActionType, @Comment)`);
+
+        res.json({ message: 'Motivo actualizado correctamente' });
+    } catch (error) {
+        console.error('Error updating motivo:', error);
+        res.status(500).json({ message: 'Error al actualizar el motivo' });
     }
 };
 

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { X, Send, Building2, Factory, Paperclip, FileText, Trash2 } from 'lucide-react';
 
@@ -9,6 +9,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [prioridad, setPrioridad] = useState('Media');
     const [titulo, setTitulo] = useState('');
     const [descripcion, setDescripcion] = useState('');
+    const [tipoSolicitudId, setTipoSolicitudId] = useState('');
+    const [tiposSolicitud, setTiposSolicitud] = useState([]);
     const [clienteNombre, setClienteNombre] = useState('');
     const [clienteDocumento, setClienteDocumento] = useState('');
     const [ordenCompra, setOrdenCompra] = useState('');
@@ -18,6 +20,12 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const fileInputRef = useRef(null);
+
+    useEffect(() => {
+        axios.get(`${API}/configuracion/tipos`, {
+            headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        }).then(res => setTiposSolicitud(res.data.filter(t => t.IsActive))).catch(() => {});
+    }, []);
 
     const handleFilesChange = (e) => {
         const selected = Array.from(e.target.files);
@@ -43,6 +51,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         formData.append('Prioridad', prioridad);
         formData.append('Titulo', titulo);
         formData.append('Descripcion', descripcion);
+        formData.append('TipoSolicitudId', tipoSolicitudId);
         if (tipo === 'Externa') {
             formData.append('Cliente_Nombre', clienteNombre);
             formData.append('Cliente_Documento', clienteDocumento);
@@ -144,6 +153,25 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                     </button>
                                 ))}
                             </div>
+                        </div>
+
+                        {/* Tipo de Solicitud */}
+                        <div>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">
+                                Tipo de Solicitud <span className="text-red-400">*</span>
+                            </label>
+                            <select
+                                required
+                                value={tipoSolicitudId}
+                                onChange={e => setTipoSolicitudId(e.target.value)}
+                                className={`${inputCls} ${!tipoSolicitudId ? 'text-textDim' : ''}`}
+                                style={{ background: '#0f1923' }}
+                            >
+                                <option value="" disabled style={{ background: '#0f1923' }}>— Seleccionar tipo de solicitud —</option>
+                                {tiposSolicitud.map(t => (
+                                    <option key={t.Id} value={t.Id} style={{ background: '#0f1923' }}>{t.Nombre}</option>
+                                ))}
+                            </select>
                         </div>
 
                         {/* Titulo */}

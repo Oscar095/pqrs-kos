@@ -50,6 +50,18 @@ export const initTables = async () => {
         ALTER TABLE PQRS_Users ADD Modules NVARCHAR(500) NULL;
     `);
 
+    // Add TipoSolicitudId column to PQRS_Tickets if it doesn't exist (migration for existing DBs)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Tickets' AND COLUMN_NAME='TipoSolicitudId')
+        ALTER TABLE PQRS_Tickets ADD TipoSolicitudId INT NULL;
+    `);
+
+    // Add MotivoDetalleId column to PQRS_Tickets if it doesn't exist (migration for existing DBs)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Tickets' AND COLUMN_NAME='MotivoDetalleId')
+        ALTER TABLE PQRS_Tickets ADD MotivoDetalleId INT NULL;
+    `);
+
     // Create PQRS_Tickets Table
     await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Tickets' AND xtype='U')
@@ -65,6 +77,8 @@ export const initTables = async () => {
         OrdenCompra NVARCHAR(50),
         LoteProduccion NVARCHAR(100),
         AreaDetecta NVARCHAR(100),
+        TipoSolicitudId INT NULL,
+        MotivoDetalleId INT NULL,
         AssignedToUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NULL,
         CreatedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NULL,
         CreatedAt DATETIME DEFAULT GETDATE(),

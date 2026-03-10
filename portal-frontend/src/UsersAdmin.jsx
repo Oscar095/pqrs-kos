@@ -9,6 +9,9 @@ const ALL_MODULES = [
     { key: 'pqrs_externas', label: 'PQRS Externas' },
     { key: 'pqrs_internas', label: 'PQRS Internas' },
     { key: 'usuarios', label: 'Gestion de Usuarios' },
+    { key: 'configuracion', label: 'Configuracion' },
+    { key: 'analisis', label: 'Analisis' },
+    { key: 'motivos', label: 'Motivos Detalle (Tickets)' },
 ];
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });

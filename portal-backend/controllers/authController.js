@@ -37,7 +37,7 @@ export const login = async (req, res) => {
         }
 
         // Admin siempre tiene todos los modulos
-        const ALL_MODULES = ['dashboard', 'pqrs_externas', 'pqrs_internas', 'usuarios', 'configuracion', 'analisis'];
+        const ALL_MODULES = ['dashboard', 'pqrs_externas', 'pqrs_internas', 'usuarios', 'configuracion', 'analisis', 'motivos'];
         const modules = user.RoleId === 1
             ? ALL_MODULES
             : (user.Modules ? user.Modules.split(',').map(m => m.trim()).filter(Boolean) : []);

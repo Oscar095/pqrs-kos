@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2 } from 'lucide-react';
+import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag } from 'lucide-react';
 
 const API = '/api';
+const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
 const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const [ticket, setTicket] = useState(null);
@@ -16,23 +17,46 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const [submitting, setSubmitting] = useState(false);
     const commentFileRef = useRef(null);
 
+    // Motivo Detalle
+    const [motivosDetalle, setMotivosDetalle] = useState([]);
+    const [motivoDetalleId, setMotivoDetalleId] = useState('');
+    const [savingMotivo, setSavingMotivo] = useState(false);
+    const canEditMotivo = user?.modules?.includes('motivos');
+
     useEffect(() => { fetchDetail(); }, [ticketId]);
 
     const fetchDetail = async () => {
         try {
             setLoading(true);
-            const res = await axios.get(`${API}/pqrs/${ticketId}`, {
-                headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-            });
+            const headers = authHdr();
+            const [res, motivosRes] = await Promise.all([
+                axios.get(`${API}/pqrs/${ticketId}`, { headers }),
+                canEditMotivo ? axios.get(`${API}/configuracion/motivos-detalle`, { headers }) : Promise.resolve({ data: [] }),
+            ]);
             setTicket(res.data.ticket);
             setHistory(res.data.history);
             setAttachments(res.data.attachments || []);
             setNuevoEstado(res.data.ticket.Estado);
+            setMotivoDetalleId(res.data.ticket.MotivoDetalleId || '');
+            setMotivosDetalle(motivosRes.data.filter(m => m.IsActive));
         } catch (err) {
             setError('Error al cargar los detalles del ticket');
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleSaveMotivo = async () => {
+        setSavingMotivo(true);
+        try {
+            await axios.put(`${API}/pqrs/${ticketId}/motivo`,
+                { MotivoDetalleId: motivoDetalleId || null },
+                { headers: authHdr() }
+            );
+            fetchDetail();
+            if (onUpdate) onUpdate();
+        } catch { alert('Error al guardar el motivo'); }
+        finally { setSavingMotivo(false); }
     };
 
     const handleAddComment = async (e) => {
@@ -43,8 +67,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
             const formData = new FormData();
             formData.append('Comment', newComment);
             commentFiles.forEach(f => formData.append('attachments', f));
-            await axios.post(`${API}/pqrs/${ticketId}/comment`, formData,
-                { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+            await axios.post(`${API}/pqrs/${ticketId}/comment`, formData, { headers: authHdr() });
             setNewComment('');
             setCommentFiles([]);
             fetchDetail();
@@ -65,8 +88,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
         if (nuevoEstado === ticket.Estado) return;
         try {
             setSubmitting(true);
-            await axios.put(`${API}/pqrs/${ticketId}/status`, { Estado: nuevoEstado },
-                { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+            await axios.put(`${API}/pqrs/${ticketId}/status`, { Estado: nuevoEstado }, { headers: authHdr() });
             fetchDetail();
             if (onUpdate) onUpdate();
         } catch { alert('Error al cambiar estado'); setNuevoEstado(ticket.Estado); }
@@ -186,6 +208,38 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 </span>
                             )}
                         </div>
+
+                        {/* Motivo Detalle */}
+                        {canEditMotivo && (
+                            <div className="glass border border-white/5 p-4 rounded-xl">
+                                <h3 className="text-[10px] font-bold text-textDim uppercase tracking-widest mb-3 flex items-center gap-2">
+                                    <Tag className="w-3 h-3" /> Motivo Detalle
+                                </h3>
+                                <div className="flex items-center gap-2">
+                                    <select
+                                        value={motivoDetalleId}
+                                        onChange={e => setMotivoDetalleId(e.target.value)}
+                                        disabled={savingMotivo}
+                                        className="flex-1 px-3 py-2.5 border border-white/10 rounded-xl text-sm text-white"
+                                        style={{ background: '#1e2d3d' }}
+                                    >
+                                        <option value="" style={{ background: '#1e2d3d' }}>— Sin asignar —</option>
+                                        {motivosDetalle.map(m => (
+                                            <option key={m.Id} value={m.Id} style={{ background: '#1e2d3d' }}>
+                                                {m.MaestroNombre ? `${m.MaestroNombre} › ${m.Nombre}` : m.Nombre}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <button
+                                        onClick={handleSaveMotivo}
+                                        disabled={savingMotivo || String(motivoDetalleId) === String(ticket?.MotivoDetalleId || '')}
+                                        className="px-3 py-2.5 bg-primary/20 hover:bg-primary/30 text-primary rounded-xl text-sm font-semibold disabled:opacity-40 transition-colors border border-primary/20"
+                                    >
+                                        OK
+                                    </button>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Descripcion */}
                         <div className="glass border border-white/5 p-4 rounded-xl">
