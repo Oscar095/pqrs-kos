@@ -1,11 +1,11 @@
 import { sql, connectDB } from './config/db.js';
+import { fileURLToPath } from 'url';
 
-const initTables = async () => {
-    try {
-        const pool = await connectDB();
+export const initTables = async () => {
+    const pool = await connectDB();
 
-        // Create PQRS_Roles Table
-        await pool.request().query(`
+    // Create PQRS_Roles Table
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Roles' AND xtype='U')
       CREATE TABLE PQRS_Roles (
         Id INT PRIMARY KEY IDENTITY(1,1),
@@ -13,14 +13,13 @@ const initTables = async () => {
         Description NVARCHAR(255)
       );
     `);
-        console.log('PQRS_Roles table ensured.');
 
-        // Insert Default Roles
-        await pool.request().query(`
+    // Insert Default Roles
+    await pool.request().query(`
       IF NOT EXISTS (SELECT 1 FROM PQRS_Roles WHERE Id = 1)
       BEGIN
         SET IDENTITY_INSERT PQRS_Roles ON;
-        INSERT INTO PQRS_Roles (Id, Name, Description) VALUES 
+        INSERT INTO PQRS_Roles (Id, Name, Description) VALUES
           (1, 'Admin', 'Acceso total al sistema'),
           (2, 'Gestor Externo', 'Gestiona las PQRS de clientes'),
           (3, 'Gestor Interno', 'Gestiona reportes de calidad interna'),
@@ -29,10 +28,9 @@ const initTables = async () => {
         SET IDENTITY_INSERT PQRS_Roles OFF;
       END
     `);
-        console.log('Default Roles seeded.');
 
-        // Create PQRS_Users Table
-        await pool.request().query(`
+    // Create PQRS_Users Table
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Users' AND xtype='U')
       CREATE TABLE PQRS_Users (
         Id INT PRIMARY KEY IDENTITY(1,1),
@@ -46,15 +44,14 @@ const initTables = async () => {
       );
     `);
 
-        // Add Modules column if it doesn't exist (for existing DBs)
-        await pool.request().query(`
+    // Add Modules column if it doesn't exist (for existing DBs)
+    await pool.request().query(`
       IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Users' AND COLUMN_NAME='Modules')
         ALTER TABLE PQRS_Users ADD Modules NVARCHAR(500) NULL;
     `);
-        console.log('PQRS_Users table ensured.');
 
-        // Create PQRS_Tickets Table
-        await pool.request().query(`
+    // Create PQRS_Tickets Table
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Tickets' AND xtype='U')
       CREATE TABLE PQRS_Tickets (
         Id INT PRIMARY KEY IDENTITY(1,1),
@@ -63,14 +60,11 @@ const initTables = async () => {
         Prioridad NVARCHAR(50) NOT NULL DEFAULT 'Media' CHECK (Prioridad IN ('Alta', 'Media', 'Baja')),
         Titulo NVARCHAR(200) NOT NULL,
         Descripcion NVARCHAR(MAX) NOT NULL,
-        -- Campos Externos (pueden ser nulos si es interna)
         Cliente_Nombre NVARCHAR(100),
         Cliente_Documento NVARCHAR(50),
         OrdenCompra NVARCHAR(50),
-        -- Campos Internos (pueden ser nulos si es externa)
         LoteProduccion NVARCHAR(100),
         AreaDetecta NVARCHAR(100),
-        -- Asignación y Fechas
         AssignedToUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NULL,
         CreatedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NULL,
         CreatedAt DATETIME DEFAULT GETDATE(),
@@ -78,10 +72,9 @@ const initTables = async () => {
         ClosedAt DATETIME NULL
       );
     `);
-        console.log('PQRS_Tickets table ensured.');
 
-        // Create PQRS_History Table
-        await pool.request().query(`
+    // Create PQRS_History Table
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_History' AND xtype='U')
       CREATE TABLE PQRS_History (
         Id INT PRIMARY KEY IDENTITY(1,1),
@@ -92,10 +85,9 @@ const initTables = async () => {
         CreatedAt DATETIME DEFAULT GETDATE()
       );
     `);
-        console.log('PQRS_History table ensured.');
 
-        // Create PQRS_Attachments Table
-        await pool.request().query(`
+    // Create PQRS_Attachments Table
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Attachments' AND xtype='U')
       CREATE TABLE PQRS_Attachments (
         Id INT PRIMARY KEY IDENTITY(1,1),
@@ -108,12 +100,11 @@ const initTables = async () => {
         CreatedAt DATETIME DEFAULT GETDATE()
       );
     `);
-        console.log('PQRS_Attachments table ensured.');
 
-        // ── Configuracion Tables ──────────────────────────────────────────
+    // ── Configuracion Tables ──────────────────────────────────────────
 
-        // Tipos de Solicitud
-        await pool.request().query(`
+    // Tipos de Solicitud
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_TiposSolicitud' AND xtype='U')
       CREATE TABLE PQRS_TiposSolicitud (
         Id INT PRIMARY KEY IDENTITY(1,1),
@@ -123,23 +114,20 @@ const initTables = async () => {
         CreatedAt DATETIME DEFAULT GETDATE()
       );
     `);
-        console.log('PQRS_TiposSolicitud table ensured.');
 
-        // Motivos Maestros
-        await pool.request().query(`
+    // Motivos Maestros (independientes, sin FK a TiposSolicitud)
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_MotivosMaestros' AND xtype='U')
       CREATE TABLE PQRS_MotivosMaestros (
         Id INT PRIMARY KEY IDENTITY(1,1),
         Nombre NVARCHAR(100) NOT NULL,
-        TipoSolicitudId INT FOREIGN KEY REFERENCES PQRS_TiposSolicitud(Id) NULL,
         IsActive BIT DEFAULT 1,
         CreatedAt DATETIME DEFAULT GETDATE()
       );
     `);
-        console.log('PQRS_MotivosMaestros table ensured.');
 
-        // Motivos Detalle
-        await pool.request().query(`
+    // Motivos Detalle (anidados bajo Maestros)
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_MotivosDetalle' AND xtype='U')
       CREATE TABLE PQRS_MotivosDetalle (
         Id INT PRIMARY KEY IDENTITY(1,1),
@@ -149,10 +137,9 @@ const initTables = async () => {
         CreatedAt DATETIME DEFAULT GETDATE()
       );
     `);
-        console.log('PQRS_MotivosDetalle table ensured.');
 
-        // Areas
-        await pool.request().query(`
+    // Areas
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Areas' AND xtype='U')
       CREATE TABLE PQRS_Areas (
         Id INT PRIMARY KEY IDENTITY(1,1),
@@ -162,14 +149,13 @@ const initTables = async () => {
         CreatedAt DATETIME DEFAULT GETDATE()
       );
     `);
-        console.log('PQRS_Areas table ensured.');
 
-        console.log('All Database Schema initialization complete.');
-        process.exit(0);
-    } catch (error) {
-        console.error('Error initializing tables:', error);
-        process.exit(1);
-    }
+    console.log('Database schema initialization complete.');
 };
 
-initTables();
+// Allow standalone execution: node initDB.js
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    initTables()
+        .then(() => process.exit(0))
+        .catch(e => { console.error(e); process.exit(1); });
+}

@@ -185,9 +185,8 @@ const TiposSolicitud = () => {
 const Motivos = () => {
     const [maestros, setMaestros] = useState([]);
     const [detalles, setDetalles] = useState([]);
-    const [tipos, setTipos] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [modal, setModal] = useState(null); // 'add-m' | 'add-d' | id
+    const [modal, setModal] = useState(null); // 'add' | id
     const [modalType, setModalType] = useState(null); // 'maestro' | 'detalle'
     const [form, setForm] = useState({});
     const [saving, setSaving] = useState(false);
@@ -196,14 +195,12 @@ const Motivos = () => {
     const load = async () => {
         setLoading(true);
         try {
-            const [m, d, t] = await Promise.all([
+            const [m, d] = await Promise.all([
                 axios.get(`${API}/configuracion/motivos-maestros`, { headers: authHeaders() }),
                 axios.get(`${API}/configuracion/motivos-detalle`, { headers: authHeaders() }),
-                axios.get(`${API}/configuracion/tipos`, { headers: authHeaders() }),
             ]);
             setMaestros(m.data);
             setDetalles(d.data);
-            setTipos(t.data);
         } finally { setLoading(false); }
     };
 
@@ -247,7 +244,6 @@ const Motivos = () => {
         load();
     };
 
-    const tipoOpts = tipos.filter(t => t.IsActive).map(t => ({ value: t.Id, label: t.Nombre }));
     const maestroOpts = maestros.filter(m => m.IsActive).map(m => ({ value: m.Id, label: m.Nombre }));
 
     return (
@@ -259,7 +255,7 @@ const Motivos = () => {
                         <Layers className="w-4 h-4 text-primary" /> Motivos Maestros
                         <span className="ml-2 px-2 py-0.5 rounded-full bg-white/5 text-textDim text-xs">{maestros.length}</span>
                     </h3>
-                    <button onClick={() => { setForm({ Nombre: '', TipoSolicitudId: '' }); setModal('add'); setModalType('maestro'); }}
+                    <button onClick={() => { setForm({ Nombre: '' }); setModal('add'); setModalType('maestro'); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/20 hover:bg-primary/30 text-primary rounded-xl text-sm font-semibold border border-primary/20 transition-colors">
                         <Plus className="w-3.5 h-3.5" /> Agregar
                     </button>
@@ -280,11 +276,10 @@ const Motivos = () => {
                                         </button>
                                         <div className="flex-1 min-w-0">
                                             <span className="text-textMuted font-medium text-sm">{m.Nombre}</span>
-                                            {m.TipoNombre && <span className="ml-2 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] border border-primary/20">{m.TipoNombre}</span>}
                                         </div>
                                         <span className="text-textDim text-xs mr-4">{subs.length} detalle{subs.length !== 1 ? 's' : ''}</span>
                                         <div className="flex items-center gap-2">
-                                            <button onClick={() => { setForm({ Nombre: m.Nombre, TipoSolicitudId: m.TipoSolicitudId || '' }); setModal(m.Id); setModalType('maestro'); }}
+                                            <button onClick={() => { setForm({ Nombre: m.Nombre }); setModal(m.Id); setModalType('maestro'); }}
                                                 className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
                                                 <Pencil className="w-3.5 h-3.5" />
                                             </button>
@@ -333,8 +328,7 @@ const Motivos = () => {
             {modal !== null && modalType === 'maestro' && (
                 <Modal title={modal === 'add' ? 'Nuevo Motivo Maestro' : 'Editar Motivo Maestro'}
                     fields={[
-                        { key: 'Nombre', label: 'Nombre', required: true, placeholder: 'Ej: Falla de calidad' },
-                        { key: 'TipoSolicitudId', label: 'Tipo de Solicitud', type: 'select', options: tipoOpts },
+                        { key: 'Nombre', label: 'Nombre', required: true, placeholder: 'Ej: Defectos' },
                     ]}
                     values={form} onChange={(k, v) => setForm(p => ({ ...p, [k]: v }))}
                     onSave={saveMaestro} onClose={() => setModal(null)} saving={saving} />

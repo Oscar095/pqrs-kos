@@ -76,12 +76,15 @@ app.get('/{*path}', (req, res) => {
 });
 
 // Start HTTP server immediately so Azure health checks pass
+import { initTables } from './initDB.js';
+
 app.listen(PORT, async () => {
     console.log(`Server running on port ${PORT}`);
     try {
         await connectDB();
         console.log('Database connected successfully');
+        await initTables();
     } catch (error) {
-        console.error('Failed to connect to database:', error);
+        console.error('Failed to connect to database or init tables:', error);
     }
 });

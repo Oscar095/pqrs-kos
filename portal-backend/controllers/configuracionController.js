@@ -10,6 +10,7 @@ export const getTipos = async (req, res) => {
         );
         res.json(result.recordset);
     } catch (e) {
+        console.error('getTipos error:', e);
         res.status(500).json({ message: 'Error al obtener tipos de solicitud' });
     }
 };
@@ -27,6 +28,7 @@ export const createTipo = async (req, res) => {
                     VALUES (@Nombre, @Descripcion)`);
         res.status(201).json(result.recordset[0]);
     } catch (e) {
+        console.error('createTipo error:', e);
         res.status(500).json({ message: 'Error al crear tipo de solicitud' });
     }
 };
@@ -68,49 +70,46 @@ export const getMotivosMaestros = async (req, res) => {
     try {
         const pool = await connectDB();
         const result = await pool.request().query(`
-            SELECT m.Id, m.Nombre, m.TipoSolicitudId, m.IsActive,
-                   t.Nombre AS TipoNombre
-            FROM PQRS_MotivosMaestros m
-            LEFT JOIN PQRS_TiposSolicitud t ON m.TipoSolicitudId = t.Id
-            ORDER BY m.Nombre
+            SELECT Id, Nombre, IsActive FROM PQRS_MotivosMaestros ORDER BY Nombre
         `);
         res.json(result.recordset);
     } catch (e) {
+        console.error('getMotivosMaestros error:', e);
         res.status(500).json({ message: 'Error al obtener motivos maestros' });
     }
 };
 
 export const createMotivoMaestro = async (req, res) => {
-    const { Nombre, TipoSolicitudId } = req.body;
+    const { Nombre } = req.body;
     if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
     try {
         const pool = await connectDB();
         const result = await pool.request()
             .input('Nombre', sql.NVarChar, Nombre.trim())
-            .input('TipoSolicitudId', sql.Int, TipoSolicitudId || null)
-            .query(`INSERT INTO PQRS_MotivosMaestros (Nombre, TipoSolicitudId)
-                    OUTPUT INSERTED.Id, INSERTED.Nombre, INSERTED.TipoSolicitudId, INSERTED.IsActive
-                    VALUES (@Nombre, @TipoSolicitudId)`);
+            .query(`INSERT INTO PQRS_MotivosMaestros (Nombre)
+                    OUTPUT INSERTED.Id, INSERTED.Nombre, INSERTED.IsActive
+                    VALUES (@Nombre)`);
         res.status(201).json(result.recordset[0]);
     } catch (e) {
+        console.error('createMotivoMaestro error:', e);
         res.status(500).json({ message: 'Error al crear motivo maestro' });
     }
 };
 
 export const updateMotivoMaestro = async (req, res) => {
     const { id } = req.params;
-    const { Nombre, TipoSolicitudId, IsActive } = req.body;
+    const { Nombre, IsActive } = req.body;
     if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
     try {
         const pool = await connectDB();
         await pool.request()
             .input('Id', sql.Int, id)
             .input('Nombre', sql.NVarChar, Nombre.trim())
-            .input('TipoSolicitudId', sql.Int, TipoSolicitudId || null)
             .input('IsActive', sql.Bit, IsActive ?? 1)
-            .query(`UPDATE PQRS_MotivosMaestros SET Nombre=@Nombre, TipoSolicitudId=@TipoSolicitudId, IsActive=@IsActive WHERE Id=@Id`);
+            .query(`UPDATE PQRS_MotivosMaestros SET Nombre=@Nombre, IsActive=@IsActive WHERE Id=@Id`);
         res.json({ message: 'Actualizado correctamente' });
     } catch (e) {
+        console.error('updateMotivoMaestro error:', e);
         res.status(500).json({ message: 'Error al actualizar motivo maestro' });
     }
 };
