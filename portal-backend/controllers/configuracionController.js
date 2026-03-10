@@ -1,0 +1,258 @@
+import { sql, connectDB } from '../config/db.js';
+
+// ── TIPOS DE SOLICITUD ────────────────────────────────────────────────────────
+
+export const getTipos = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const result = await pool.request().query(
+            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_TiposSolicitud ORDER BY Nombre`
+        );
+        res.json(result.recordset);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al obtener tipos de solicitud' });
+    }
+};
+
+export const createTipo = async (req, res) => {
+    const { Nombre, Descripcion } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        const result = await pool.request()
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('Descripcion', sql.NVarChar, Descripcion?.trim() || null)
+            .query(`INSERT INTO PQRS_TiposSolicitud (Nombre, Descripcion)
+                    OUTPUT INSERTED.Id, INSERTED.Nombre, INSERTED.Descripcion, INSERTED.IsActive
+                    VALUES (@Nombre, @Descripcion)`);
+        res.status(201).json(result.recordset[0]);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al crear tipo de solicitud' });
+    }
+};
+
+export const updateTipo = async (req, res) => {
+    const { id } = req.params;
+    const { Nombre, Descripcion, IsActive } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('Descripcion', sql.NVarChar, Descripcion?.trim() || null)
+            .input('IsActive', sql.Bit, IsActive ?? 1)
+            .query(`UPDATE PQRS_TiposSolicitud SET Nombre=@Nombre, Descripcion=@Descripcion, IsActive=@IsActive WHERE Id=@Id`);
+        res.json({ message: 'Actualizado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al actualizar tipo de solicitud' });
+    }
+};
+
+export const deleteTipo = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .query(`UPDATE PQRS_TiposSolicitud SET IsActive=0 WHERE Id=@Id`);
+        res.json({ message: 'Desactivado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al desactivar tipo de solicitud' });
+    }
+};
+
+// ── MOTIVOS MAESTROS ──────────────────────────────────────────────────────────
+
+export const getMotivosMaestros = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const result = await pool.request().query(`
+            SELECT m.Id, m.Nombre, m.TipoSolicitudId, m.IsActive,
+                   t.Nombre AS TipoNombre
+            FROM PQRS_MotivosMaestros m
+            LEFT JOIN PQRS_TiposSolicitud t ON m.TipoSolicitudId = t.Id
+            ORDER BY m.Nombre
+        `);
+        res.json(result.recordset);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al obtener motivos maestros' });
+    }
+};
+
+export const createMotivoMaestro = async (req, res) => {
+    const { Nombre, TipoSolicitudId } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        const result = await pool.request()
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('TipoSolicitudId', sql.Int, TipoSolicitudId || null)
+            .query(`INSERT INTO PQRS_MotivosMaestros (Nombre, TipoSolicitudId)
+                    OUTPUT INSERTED.Id, INSERTED.Nombre, INSERTED.TipoSolicitudId, INSERTED.IsActive
+                    VALUES (@Nombre, @TipoSolicitudId)`);
+        res.status(201).json(result.recordset[0]);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al crear motivo maestro' });
+    }
+};
+
+export const updateMotivoMaestro = async (req, res) => {
+    const { id } = req.params;
+    const { Nombre, TipoSolicitudId, IsActive } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('TipoSolicitudId', sql.Int, TipoSolicitudId || null)
+            .input('IsActive', sql.Bit, IsActive ?? 1)
+            .query(`UPDATE PQRS_MotivosMaestros SET Nombre=@Nombre, TipoSolicitudId=@TipoSolicitudId, IsActive=@IsActive WHERE Id=@Id`);
+        res.json({ message: 'Actualizado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al actualizar motivo maestro' });
+    }
+};
+
+export const deleteMotivoMaestro = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .query(`UPDATE PQRS_MotivosMaestros SET IsActive=0 WHERE Id=@Id`);
+        res.json({ message: 'Desactivado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al desactivar motivo maestro' });
+    }
+};
+
+// ── MOTIVOS DETALLE ───────────────────────────────────────────────────────────
+
+export const getMotivosDetalle = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const result = await pool.request().query(`
+            SELECT d.Id, d.Nombre, d.MotivoMaestroId, d.IsActive,
+                   m.Nombre AS MaestroNombre
+            FROM PQRS_MotivosDetalle d
+            INNER JOIN PQRS_MotivosMaestros m ON d.MotivoMaestroId = m.Id
+            ORDER BY m.Nombre, d.Nombre
+        `);
+        res.json(result.recordset);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al obtener motivos detalle' });
+    }
+};
+
+export const createMotivoDetalle = async (req, res) => {
+    const { Nombre, MotivoMaestroId } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    if (!MotivoMaestroId) return res.status(400).json({ message: 'El motivo maestro es requerido' });
+    try {
+        const pool = await connectDB();
+        const result = await pool.request()
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('MotivoMaestroId', sql.Int, MotivoMaestroId)
+            .query(`INSERT INTO PQRS_MotivosDetalle (Nombre, MotivoMaestroId)
+                    OUTPUT INSERTED.Id, INSERTED.Nombre, INSERTED.MotivoMaestroId, INSERTED.IsActive
+                    VALUES (@Nombre, @MotivoMaestroId)`);
+        res.status(201).json(result.recordset[0]);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al crear motivo detalle' });
+    }
+};
+
+export const updateMotivoDetalle = async (req, res) => {
+    const { id } = req.params;
+    const { Nombre, MotivoMaestroId, IsActive } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('MotivoMaestroId', sql.Int, MotivoMaestroId)
+            .input('IsActive', sql.Bit, IsActive ?? 1)
+            .query(`UPDATE PQRS_MotivosDetalle SET Nombre=@Nombre, MotivoMaestroId=@MotivoMaestroId, IsActive=@IsActive WHERE Id=@Id`);
+        res.json({ message: 'Actualizado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al actualizar motivo detalle' });
+    }
+};
+
+export const deleteMotivoDetalle = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .query(`UPDATE PQRS_MotivosDetalle SET IsActive=0 WHERE Id=@Id`);
+        res.json({ message: 'Desactivado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al desactivar motivo detalle' });
+    }
+};
+
+// ── AREAS ─────────────────────────────────────────────────────────────────────
+
+export const getAreas = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const result = await pool.request().query(
+            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_Areas ORDER BY Nombre`
+        );
+        res.json(result.recordset);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al obtener áreas' });
+    }
+};
+
+export const createArea = async (req, res) => {
+    const { Nombre, Descripcion } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        const result = await pool.request()
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('Descripcion', sql.NVarChar, Descripcion?.trim() || null)
+            .query(`INSERT INTO PQRS_Areas (Nombre, Descripcion)
+                    OUTPUT INSERTED.Id, INSERTED.Nombre, INSERTED.Descripcion, INSERTED.IsActive
+                    VALUES (@Nombre, @Descripcion)`);
+        res.status(201).json(result.recordset[0]);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al crear área' });
+    }
+};
+
+export const updateArea = async (req, res) => {
+    const { id } = req.params;
+    const { Nombre, Descripcion, IsActive } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('Descripcion', sql.NVarChar, Descripcion?.trim() || null)
+            .input('IsActive', sql.Bit, IsActive ?? 1)
+            .query(`UPDATE PQRS_Areas SET Nombre=@Nombre, Descripcion=@Descripcion, IsActive=@IsActive WHERE Id=@Id`);
+        res.json({ message: 'Actualizado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al actualizar área' });
+    }
+};
+
+export const deleteArea = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .query(`UPDATE PQRS_Areas SET IsActive=0 WHERE Id=@Id`);
+        res.json({ message: 'Desactivado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al desactivar área' });
+    }
+};

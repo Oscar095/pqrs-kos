@@ -110,6 +110,60 @@ const initTables = async () => {
     `);
         console.log('PQRS_Attachments table ensured.');
 
+        // ── Configuracion Tables ──────────────────────────────────────────
+
+        // Tipos de Solicitud
+        await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_TiposSolicitud' AND xtype='U')
+      CREATE TABLE PQRS_TiposSolicitud (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        Nombre NVARCHAR(100) NOT NULL,
+        Descripcion NVARCHAR(255),
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+        console.log('PQRS_TiposSolicitud table ensured.');
+
+        // Motivos Maestros
+        await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_MotivosMaestros' AND xtype='U')
+      CREATE TABLE PQRS_MotivosMaestros (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        Nombre NVARCHAR(100) NOT NULL,
+        TipoSolicitudId INT FOREIGN KEY REFERENCES PQRS_TiposSolicitud(Id) NULL,
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+        console.log('PQRS_MotivosMaestros table ensured.');
+
+        // Motivos Detalle
+        await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_MotivosDetalle' AND xtype='U')
+      CREATE TABLE PQRS_MotivosDetalle (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        Nombre NVARCHAR(100) NOT NULL,
+        MotivoMaestroId INT FOREIGN KEY REFERENCES PQRS_MotivosMaestros(Id) NOT NULL,
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+        console.log('PQRS_MotivosDetalle table ensured.');
+
+        // Areas
+        await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Areas' AND xtype='U')
+      CREATE TABLE PQRS_Areas (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        Nombre NVARCHAR(100) NOT NULL,
+        Descripcion NVARCHAR(255),
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+        console.log('PQRS_Areas table ensured.');
+
         console.log('All Database Schema initialization complete.');
         process.exit(0);
     } catch (error) {

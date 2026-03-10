@@ -21,6 +21,7 @@ app.use(express.json());
 import authRoutes from './routes/authRoutes.js';
 import pqrsRoutes from './routes/pqrsRoutes.js';
 import usersRoutes from './routes/usersRoutes.js';
+import configuracionRoutes from './routes/configuracionRoutes.js';
 
 // Health check + deployment diagnostics
 app.get('/api/health', (req, res) => {
@@ -44,6 +45,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/pqrs', pqrsRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/configuracion', configuracionRoutes);
 
 // Serve React frontend static files
 const publicDir = join(__dirname, 'public');

@@ -3,23 +3,26 @@ import axios from 'axios';
 import {
     LogOut, LayoutDashboard, AlertTriangle, CheckCircle,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
-    ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown
+    ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
+    Settings, LineChart
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
 import PqrsDetail from './PqrsDetail';
 import UsersAdmin from './UsersAdmin';
+import Configuracion from './Configuracion';
 
 const API = '/api';
 
 const Dashboard = ({ user, onLogout }) => {
     const [activeTab, setActiveTab] = useState(() => {
-        // Default to first allowed module
         const mods = user.modules || [];
         if (mods.includes('dashboard')) return 'dashboard';
         if (mods.includes('pqrs_externas')) return 'externas';
         if (mods.includes('pqrs_internas')) return 'internas';
         if (mods.includes('usuarios')) return 'usuarios';
+        if (mods.includes('configuracion')) return 'configuracion';
+        if (mods.includes('analisis')) return 'analisis';
         return 'dashboard';
     });
     const [tickets, setTickets] = useState([]);
@@ -56,7 +59,7 @@ const Dashboard = ({ user, onLogout }) => {
     })();
 
     useEffect(() => {
-        if (activeTab !== 'usuarios') fetchTickets();
+        if (!['usuarios', 'configuracion', 'analisis'].includes(activeTab)) fetchTickets();
     }, [activeTab]);
 
     const fetchTickets = async () => {
@@ -138,9 +141,14 @@ const Dashboard = ({ user, onLogout }) => {
         hasModule('pqrs_externas') && { id: 'externas', label: 'PQRS Externas', icon: Building2 },
         hasModule('pqrs_internas') && { id: 'internas', label: 'PQRS Internas', icon: Factory },
         hasModule('usuarios') && { id: 'usuarios', label: 'Usuarios', icon: Users },
+        hasModule('configuracion') && { id: 'configuracion', label: 'Configuración', icon: Settings },
+        hasModule('analisis') && { id: 'analisis', label: 'Análisis', icon: LineChart },
     ].filter(Boolean);
 
-    const tabLabel = { dashboard: 'Vision General', externas: 'PQRS Externas', internas: 'PQRS Internas', usuarios: 'Gestion de Usuarios' };
+    const tabLabel = {
+        dashboard: 'Vision General', externas: 'PQRS Externas', internas: 'PQRS Internas',
+        usuarios: 'Gestion de Usuarios', configuracion: 'Configuración', analisis: 'Análisis',
+    };
 
     // Distribution bar
     const distTotal = stats.total || 1;
@@ -587,6 +595,20 @@ const Dashboard = ({ user, onLogout }) => {
 
                     {/* Usuarios Admin */}
                     {activeTab === 'usuarios' && <UsersAdmin />}
+
+                    {/* Configuracion */}
+                    {activeTab === 'configuracion' && <Configuracion />}
+
+                    {/* Analisis - placeholder */}
+                    {activeTab === 'analisis' && (
+                        <div className="flex flex-col items-center justify-center py-24 text-center">
+                            <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-4">
+                                <LineChart className="w-8 h-8 text-primary" />
+                            </div>
+                            <h3 className="text-xl font-bold text-white mb-2">Módulo de Análisis</h3>
+                            <p className="text-textDim text-sm max-w-sm">Este módulo está en construcción. Próximamente disponible.</p>
+                        </div>
+                    )}
                 </div>
             </main>
 
