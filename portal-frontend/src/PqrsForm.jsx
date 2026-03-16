@@ -11,21 +11,91 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [descripcion, setDescripcion] = useState('');
     const [tipoSolicitudId, setTipoSolicitudId] = useState('');
     const [tiposSolicitud, setTiposSolicitud] = useState([]);
+
+    // Externa fields
+    const [razonesSociales, setRazonesSociales] = useState([]);
     const [clienteNombre, setClienteNombre] = useState('');
     const [clienteDocumento, setClienteDocumento] = useState('');
     const [ordenCompra, setOrdenCompra] = useState('');
+    const [facturas, setFacturas] = useState([]);
+    const [numeroFactura, setNumeroFactura] = useState('');
+    const [loadingRazones, setLoadingRazones] = useState(false);
+    const [loadingFacturas, setLoadingFacturas] = useState(false);
+
+    // Interna fields
     const [loteProduccion, setLoteProduccion] = useState('');
     const [areaDetecta, setAreaDetecta] = useState('');
+
     const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const fileInputRef = useRef(null);
 
+    const authHeaders = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+
+    // Load tipos de solicitud
     useEffect(() => {
-        axios.get(`${API}/configuracion/tipos`, {
-            headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-        }).then(res => setTiposSolicitud(res.data.filter(t => t.IsActive))).catch(() => {});
+        axios.get(`${API}/configuracion/tipos`, { headers: authHeaders })
+            .then(res => setTiposSolicitud(res.data.filter(t => t.IsActive)))
+            .catch(() => {});
     }, []);
+
+    // Load razones sociales when tipo is Externa
+    useEffect(() => {
+        if (tipo === 'Externa') {
+            setLoadingRazones(true);
+            axios.get(`${API}/siesa/razones-sociales`, { headers: authHeaders })
+                .then(res => {
+                    const data = res.data;
+                    // Handle array of strings or array of objects
+                    if (Array.isArray(data)) {
+                        setRazonesSociales(data);
+                    } else {
+                        setRazonesSociales([]);
+                    }
+                })
+                .catch(() => setRazonesSociales([]))
+                .finally(() => setLoadingRazones(false));
+        }
+    }, [tipo]);
+
+    // Load facturas when razon social changes
+    useEffect(() => {
+        if (tipo === 'Externa' && clienteNombre) {
+            setLoadingFacturas(true);
+            setNumeroFactura('');
+            setFacturas([]);
+            axios.get(`${API}/siesa/facturas`, {
+                headers: authHeaders,
+                params: { razon_social: clienteNombre }
+            })
+                .then(res => {
+                    const data = res.data;
+                    if (Array.isArray(data)) {
+                        setFacturas(data);
+                    } else {
+                        setFacturas([]);
+                    }
+                })
+                .catch(() => setFacturas([]))
+                .finally(() => setLoadingFacturas(false));
+        } else {
+            setFacturas([]);
+            setNumeroFactura('');
+        }
+    }, [clienteNombre]);
+
+    // Helper to extract display value from razon social item (string or object)
+    const getRazonLabel = (item) => {
+        if (typeof item === 'string') return item;
+        return item.razon_social || item.nombre || item.RazonSocial || item.Nombre || JSON.stringify(item);
+    };
+
+    // Helper to extract display value from factura item
+    const getFacturaLabel = (item) => {
+        if (typeof item === 'string') return item;
+        return item.numero_factura || item.NumeroFactura || item.factura || item.Factura || JSON.stringify(item);
+    };
 
     const handleFilesChange = (e) => {
         const selected = Array.from(e.target.files);
@@ -56,6 +126,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             formData.append('Cliente_Nombre', clienteNombre);
             formData.append('Cliente_Documento', clienteDocumento);
             formData.append('OrdenCompra', ordenCompra);
+            formData.append('NumeroFactura', numeroFactura);
         } else {
             formData.append('LoteProduccion', loteProduccion);
             formData.append('AreaDetecta', areaDetecta);
@@ -74,6 +145,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     };
 
     const inputCls = "w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder:text-textDim text-sm transition-all";
+    const selectCls = `${inputCls} appearance-none`;
 
     const prioridadMap = {
         Baja:  { active: 'border-primary/50 bg-primary/10 text-primary', dot: 'bg-primary' },
@@ -135,7 +207,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
                         {/* Prioridad */}
                         <div>
-                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Nivel de Prioridad</label>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Nivel de Prioridad <span className="text-red-400">*</span></label>
                             <div className="grid grid-cols-3 gap-3">
                                 {['Baja', 'Media', 'Alta'].map(p => (
                                     <button
@@ -176,7 +248,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
                         {/* Titulo */}
                         <div>
-                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Titulo del Reporte</label>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Titulo del Reporte <span className="text-red-400">*</span></label>
                             <input
                                 type="text" required
                                 value={titulo} onChange={(e) => setTitulo(e.target.value)}
@@ -187,7 +259,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
                         {/* Descripcion */}
                         <div>
-                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Descripcion Detallada</label>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">Descripcion Detallada <span className="text-red-400">*</span></label>
                             <textarea
                                 required rows="3"
                                 value={descripcion} onChange={(e) => setDescripcion(e.target.value)}
@@ -202,18 +274,67 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                     <h3 className="text-xs font-bold text-textMuted uppercase tracking-widest flex items-center gap-2">
                                         <Building2 className="w-3.5 h-3.5 text-primary" /> Informacion del Cliente
                                     </h3>
+
+                                    {/* Razon Social - FIRST field, dropdown from SIESA API */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Razon Social <span className="text-red-400">*</span></label>
+                                        <select
+                                            required
+                                            value={clienteNombre}
+                                            onChange={(e) => setClienteNombre(e.target.value)}
+                                            className={`${inputCls} ${!clienteNombre ? 'text-textDim' : ''}`}
+                                            style={{ background: '#0f1923' }}
+                                            disabled={loadingRazones}
+                                        >
+                                            <option value="" disabled style={{ background: '#0f1923' }}>
+                                                {loadingRazones ? 'Cargando razones sociales...' : '— Seleccionar razon social —'}
+                                            </option>
+                                            {razonesSociales.map((item, idx) => {
+                                                const label = getRazonLabel(item);
+                                                return (
+                                                    <option key={idx} value={label} style={{ background: '#0f1923' }}>{label}</option>
+                                                );
+                                            })}
+                                        </select>
+                                    </div>
+
+                                    {/* Numero de Factura - dropdown filtered by Razon Social */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Numero de Factura <span className="text-red-400">*</span></label>
+                                        <select
+                                            required
+                                            value={numeroFactura}
+                                            onChange={(e) => setNumeroFactura(e.target.value)}
+                                            className={`${inputCls} ${!numeroFactura ? 'text-textDim' : ''}`}
+                                            style={{ background: '#0f1923' }}
+                                            disabled={!clienteNombre || loadingFacturas}
+                                        >
+                                            <option value="" disabled style={{ background: '#0f1923' }}>
+                                                {!clienteNombre
+                                                    ? '— Primero seleccione una razon social —'
+                                                    : loadingFacturas
+                                                        ? 'Cargando facturas...'
+                                                        : facturas.length === 0
+                                                            ? '— No hay facturas disponibles —'
+                                                            : '— Seleccionar factura —'}
+                                            </option>
+                                            {facturas.map((item, idx) => {
+                                                const label = getFacturaLabel(item);
+                                                return (
+                                                    <option key={idx} value={label} style={{ background: '#0f1923' }}>{label}</option>
+                                                );
+                                            })}
+                                        </select>
+                                    </div>
+
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Nombre / Razon Social</label>
-                                            <input type="text" required value={clienteNombre} onChange={(e) => setClienteNombre(e.target.value)} className={inputCls} />
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Documento / NIT <span className="text-red-400">*</span></label>
+                                            <input type="text" required value={clienteDocumento} onChange={(e) => setClienteDocumento(e.target.value)} className={inputCls} />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Documento / NIT</label>
-                                            <input type="text" value={clienteDocumento} onChange={(e) => setClienteDocumento(e.target.value)} className={inputCls} />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">N Orden de Compra (Opcional)</label>
-                                            <input type="text" value={ordenCompra} onChange={(e) => setOrdenCompra(e.target.value)} className={inputCls} />
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">N Orden de Compra <span className="text-red-400">*</span></label>
+                                            <input type="text" required value={ordenCompra} onChange={(e) => setOrdenCompra(e.target.value)} className={inputCls} />
                                         </div>
                                     </div>
                                 </div>
@@ -224,11 +345,11 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Lote de Produccion</label>
-                                            <input type="text" value={loteProduccion} onChange={(e) => setLoteProduccion(e.target.value)} placeholder="Ej. L-2053A" className={inputCls} />
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Lote de Produccion <span className="text-red-400">*</span></label>
+                                            <input type="text" required value={loteProduccion} onChange={(e) => setLoteProduccion(e.target.value)} placeholder="Ej. L-2053A" className={inputCls} />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Area que Detecta</label>
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Area que Detecta <span className="text-red-400">*</span></label>
                                             <input type="text" required value={areaDetecta} onChange={(e) => setAreaDetecta(e.target.value)} placeholder="Ej. Bodega, Impresion, Empaque" className={inputCls} />
                                         </div>
                                     </div>

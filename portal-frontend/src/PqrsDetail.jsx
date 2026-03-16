@@ -257,9 +257,10 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 </h3>
                                 <dl className="space-y-3 text-sm">
                                     {[
-                                        { label: 'Nombre / Razon Social', val: ticket.Cliente_Nombre },
-                                        { label: 'Documento', val: ticket.Cliente_Documento },
-                                        { label: 'Orden Compra', val: ticket.OrdenCompra },
+                                        { label: 'Razon Social', val: ticket.Cliente_Nombre },
+                                        { label: 'Numero de Factura', val: ticket.NumeroFactura },
+                                        { label: 'Documento / NIT', val: ticket.Cliente_Documento },
+                                        { label: 'Orden de Compra', val: ticket.OrdenCompra },
                                     ].map(({ label, val }) => (
                                         <div key={label}>
                                             <dt className="text-textDim text-xs">{label}</dt>

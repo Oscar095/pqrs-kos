@@ -17,7 +17,7 @@ export const createPqrs = async (req, res) => {
     try {
         const {
             Tipo, Prioridad = 'Media', Titulo, Descripcion,
-            Cliente_Nombre = null, Cliente_Documento = null, OrdenCompra = null,
+            Cliente_Nombre = null, Cliente_Documento = null, OrdenCompra = null, NumeroFactura = null,
             LoteProduccion = null, AreaDetecta = null,
             TipoSolicitudId = null
         } = req.body;
@@ -39,14 +39,15 @@ export const createPqrs = async (req, res) => {
             .input('Cliente_Nombre', sql.NVARCHAR, Cliente_Nombre)
             .input('Cliente_Documento', sql.NVARCHAR, Cliente_Documento)
             .input('OrdenCompra', sql.NVARCHAR, OrdenCompra)
+            .input('NumeroFactura', sql.NVARCHAR, NumeroFactura)
             .input('LoteProduccion', sql.NVARCHAR, LoteProduccion)
             .input('AreaDetecta', sql.NVARCHAR, AreaDetecta)
             .input('TipoSolicitudId', sql.INT, parseInt(TipoSolicitudId) || null)
             .input('CreatedByUserId', sql.INT, userId)
             .query(`
-        INSERT INTO PQRS_Tickets (Tipo, Prioridad, Titulo, Descripcion, Cliente_Nombre, Cliente_Documento, OrdenCompra, LoteProduccion, AreaDetecta, TipoSolicitudId, CreatedByUserId)
+        INSERT INTO PQRS_Tickets (Tipo, Prioridad, Titulo, Descripcion, Cliente_Nombre, Cliente_Documento, OrdenCompra, NumeroFactura, LoteProduccion, AreaDetecta, TipoSolicitudId, CreatedByUserId)
         OUTPUT INSERTED.Id
-        VALUES (@Tipo, @Prioridad, @Titulo, @Descripcion, @Cliente_Nombre, @Cliente_Documento, @OrdenCompra, @LoteProduccion, @AreaDetecta, @TipoSolicitudId, @CreatedByUserId)
+        VALUES (@Tipo, @Prioridad, @Titulo, @Descripcion, @Cliente_Nombre, @Cliente_Documento, @OrdenCompra, @NumeroFactura, @LoteProduccion, @AreaDetecta, @TipoSolicitudId, @CreatedByUserId)
       `);
 
         const ticketId = result.recordset[0].Id;
