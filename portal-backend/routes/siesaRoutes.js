@@ -26,7 +26,7 @@ router.get('/facturas', async (req, res) => {
         if (!razon_social) {
             return res.status(400).json({ message: 'El parámetro razon_social es obligatorio' });
         }
-        const url = `${SIESA_BASE}/facturas-pqrs?razon_social=${encodeURIComponent(razon_social)}`;
+        const url = `${SIESA_BASE}?razon_social=${encodeURIComponent(razon_social)}`;
         const response = await fetch(url);
         if (!response.ok) throw new Error(`SIESA API error: ${response.status}`);
         const data = await response.json();

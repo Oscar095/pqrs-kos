@@ -22,11 +22,7 @@ import authRoutes from './routes/authRoutes.js';
 import pqrsRoutes from './routes/pqrsRoutes.js';
 import usersRoutes from './routes/usersRoutes.js';
 import configuracionRoutes from './routes/configuracionRoutes.js';
-<<<<<<< HEAD
-import facturasRoutes from './routes/facturasRoutes.js';
-=======
 import siesaRoutes from './routes/siesaRoutes.js';
->>>>>>> 3034972a282a00038c2c1a663c14a8ff7680246e
 
 // Health check + deployment diagnostics
 app.get('/api/health', (req, res) => {
@@ -51,11 +47,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/pqrs', pqrsRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/configuracion', configuracionRoutes);
-<<<<<<< HEAD
-app.use('/api/facturas', facturasRoutes);
-=======
 app.use('/api/siesa', siesaRoutes);
->>>>>>> 3034972a282a00038c2c1a663c14a8ff7680246e
 
 // Serve React frontend static files
 const publicDir = join(__dirname, 'public');
