@@ -17,8 +17,12 @@ export const createPqrs = async (req, res) => {
     try {
         const {
             Tipo, Prioridad = 'Media', Titulo, Descripcion,
+<<<<<<< HEAD
             Cliente_Nombre = null, Cliente_Documento = null, OrdenCompra = null,
             NumeroFactura = null,
+=======
+            Cliente_Nombre = null, Cliente_Documento = null, OrdenCompra = null, NumeroFactura = null,
+>>>>>>> 3034972a282a00038c2c1a663c14a8ff7680246e
             LoteProduccion = null, AreaDetecta = null,
             TipoSolicitudId = null
         } = req.body;
