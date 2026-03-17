@@ -62,6 +62,12 @@ export const initTables = async () => {
         ALTER TABLE PQRS_Tickets ADD MotivoDetalleId INT NULL;
     `);
 
+    // Add NumeroFactura column to PQRS_Tickets if it doesn't exist
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Tickets' AND COLUMN_NAME='NumeroFactura')
+        ALTER TABLE PQRS_Tickets ADD NumeroFactura NVARCHAR(100) NULL;
+    `);
+
     // Create PQRS_Tickets Table
     await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Tickets' AND xtype='U')
@@ -75,6 +81,7 @@ export const initTables = async () => {
         Cliente_Nombre NVARCHAR(100),
         Cliente_Documento NVARCHAR(50),
         OrdenCompra NVARCHAR(50),
+        NumeroFactura NVARCHAR(100),
         LoteProduccion NVARCHAR(100),
         AreaDetecta NVARCHAR(100),
         TipoSolicitudId INT NULL,

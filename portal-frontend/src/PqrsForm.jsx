@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { X, Send, Building2, Factory, Paperclip, FileText, Trash2 } from 'lucide-react';
+import { X, Send, Building2, Factory, Paperclip, FileText, Trash2, Search, Loader2 } from 'lucide-react';
 
 const API = '/api';
 
@@ -14,6 +14,17 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [clienteNombre, setClienteNombre] = useState('');
     const [clienteDocumento, setClienteDocumento] = useState('');
     const [ordenCompra, setOrdenCompra] = useState('');
+    const [numeroFactura, setNumeroFactura] = useState('');
+
+    // Facturas SIESA
+    const [razonesSociales, setRazonesSociales] = useState([]);
+    const [razonesLoading, setRazonesLoading] = useState(false);
+    const [razonBusqueda, setRazonBusqueda] = useState('');
+    const [facturas, setFacturas] = useState([]);
+    const [facturasLoading, setFacturasLoading] = useState(false);
+    const [facturaSeleccionada, setFacturaSeleccionada] = useState(null);
+    const [showRazonesDropdown, setShowRazonesDropdown] = useState(false);
+    const razonesRef = useRef(null);
     const [loteProduccion, setLoteProduccion] = useState('');
     const [areaDetecta, setAreaDetecta] = useState('');
     const [files, setFiles] = useState([]);
@@ -26,6 +37,62 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
         }).then(res => setTiposSolicitud(res.data.filter(t => t.IsActive))).catch(() => {});
     }, []);
+
+    // Cargar razones sociales cuando el tipo es Externa
+    useEffect(() => {
+        if (tipo !== 'Externa') return;
+        setRazonesLoading(true);
+        axios.get(`${API}/facturas/razones-sociales`, {
+            headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        }).then(res => setRazonesSociales(res.data || []))
+          .catch(() => setRazonesSociales([]))
+          .finally(() => setRazonesLoading(false));
+    }, [tipo]);
+
+    // Cerrar dropdown al hacer clic fuera
+    useEffect(() => {
+        const handler = (e) => {
+            if (razonesRef.current && !razonesRef.current.contains(e.target)) {
+                setShowRazonesDropdown(false);
+            }
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, []);
+
+    // Cargar facturas cuando se selecciona una razón social
+    const cargarFacturas = async (razon) => {
+        setClienteNombre(razon);
+        setRazonBusqueda(razon);
+        setShowRazonesDropdown(false);
+        setFacturasLoading(true);
+        setFacturas([]);
+        setFacturaSeleccionada(null);
+        setNumeroFactura('');
+        setClienteDocumento('');
+        setOrdenCompra('');
+        try {
+            const res = await axios.get(`${API}/facturas`, {
+                params: { razon_social: razon },
+                headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+            });
+            setFacturas(res.data?.Datos || []);
+        } catch {
+            setFacturas([]);
+        } finally {
+            setFacturasLoading(false);
+        }
+    };
+
+    const seleccionarFactura = (factura) => {
+        setFacturaSeleccionada(factura);
+        setNumeroFactura(factura['No Documento'] || '');
+        setClienteDocumento(factura['Documento'] || '');
+    };
+
+    const razonesFilteredList = razonesSociales.filter(r =>
+        r.toLowerCase().includes(razonBusqueda.toLowerCase())
+    );
 
     const handleFilesChange = (e) => {
         const selected = Array.from(e.target.files);
@@ -56,6 +123,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             formData.append('Cliente_Nombre', clienteNombre);
             formData.append('Cliente_Documento', clienteDocumento);
             formData.append('OrdenCompra', ordenCompra);
+            formData.append('NumeroFactura', numeroFactura);
         } else {
             formData.append('LoteProduccion', loteProduccion);
             formData.append('AreaDetecta', areaDetecta);
@@ -202,20 +270,105 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                     <h3 className="text-xs font-bold text-textMuted uppercase tracking-widest flex items-center gap-2">
                                         <Building2 className="w-3.5 h-3.5 text-primary" /> Informacion del Cliente
                                     </h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Nombre / Razon Social</label>
-                                            <input type="text" required value={clienteNombre} onChange={(e) => setClienteNombre(e.target.value)} className={inputCls} />
+
+                                    {/* Paso 1: Buscar Razón Social */}
+                                    <div ref={razonesRef} className="relative">
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">
+                                            Razon Social <span className="text-red-400">*</span>
+                                        </label>
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                required
+                                                value={razonBusqueda}
+                                                onChange={(e) => {
+                                                    setRazonBusqueda(e.target.value);
+                                                    setShowRazonesDropdown(true);
+                                                    if (!e.target.value) {
+                                                        setClienteNombre('');
+                                                        setFacturas([]);
+                                                        setFacturaSeleccionada(null);
+                                                        setNumeroFactura('');
+                                                    }
+                                                }}
+                                                onFocus={() => setShowRazonesDropdown(true)}
+                                                placeholder={razonesLoading ? 'Cargando razones sociales...' : 'Buscar razon social del cliente...'}
+                                                className={`${inputCls} pr-10`}
+                                            />
+                                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-textDim">
+                                                {razonesLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+                                            </div>
                                         </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Documento / NIT</label>
-                                            <input type="text" value={clienteDocumento} onChange={(e) => setClienteDocumento(e.target.value)} className={inputCls} />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">N Orden de Compra (Opcional)</label>
-                                            <input type="text" value={ordenCompra} onChange={(e) => setOrdenCompra(e.target.value)} className={inputCls} />
-                                        </div>
+                                        {showRazonesDropdown && razonesFilteredList.length > 0 && (
+                                            <ul className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-xl bg-[#0f1923] border border-white/10 shadow-xl">
+                                                {razonesFilteredList.slice(0, 50).map((r, i) => (
+                                                    <li
+                                                        key={i}
+                                                        onClick={() => cargarFacturas(r)}
+                                                        className="px-4 py-2.5 text-sm text-textMuted hover:bg-primary/10 hover:text-white cursor-pointer transition-colors"
+                                                    >
+                                                        {r}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
                                     </div>
+
+                                    {/* Paso 2: Seleccionar Factura */}
+                                    {clienteNombre && (
+                                        <div>
+                                            <label className="block text-sm font-medium text-textMuted mb-1.5">
+                                                Factura <span className="text-red-400">*</span>
+                                            </label>
+                                            {facturasLoading ? (
+                                                <div className="flex items-center gap-2 text-textDim text-sm py-3">
+                                                    <Loader2 className="w-4 h-4 animate-spin" /> Cargando facturas...
+                                                </div>
+                                            ) : facturas.length === 0 ? (
+                                                <p className="text-sm text-textDim py-2">No se encontraron facturas para este cliente.</p>
+                                            ) : (
+                                                <select
+                                                    required
+                                                    value={facturaSeleccionada ? JSON.stringify(facturaSeleccionada) : ''}
+                                                    onChange={(e) => {
+                                                        if (e.target.value) seleccionarFactura(JSON.parse(e.target.value));
+                                                    }}
+                                                    className={`${inputCls} ${!facturaSeleccionada ? 'text-textDim' : ''}`}
+                                                    style={{ background: '#0f1923' }}
+                                                >
+                                                    <option value="" disabled style={{ background: '#0f1923' }}>
+                                                        — Seleccionar factura ({facturas.length} encontradas) —
+                                                    </option>
+                                                    {facturas.map((f, i) => (
+                                                        <option key={i} value={JSON.stringify(f)} style={{ background: '#0f1923' }}>
+                                                            {f['No Documento'] || `Factura ${i + 1}`}
+                                                            {f['Documento'] ? ` — ${f['Documento']}` : ''}
+                                                            {f['Referencia'] ? ` — ${f['Referencia']}` : ''}
+                                                            {f['Fecha'] ? ` — ${f['Fecha']}` : ''}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Campos auto-llenados / editables */}
+                                    {facturaSeleccionada && (
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 rounded-xl bg-white/5 border border-white/10">
+                                            <div>
+                                                <label className="block text-sm font-medium text-textMuted mb-1.5">Documento / NIT</label>
+                                                <input type="text" value={clienteDocumento} onChange={(e) => setClienteDocumento(e.target.value)} className={inputCls} />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-textMuted mb-1.5">N Factura</label>
+                                                <input type="text" readOnly value={numeroFactura} className={`${inputCls} opacity-70`} />
+                                            </div>
+                                            <div className="md:col-span-2">
+                                                <label className="block text-sm font-medium text-textMuted mb-1.5">N Orden de Compra (Opcional)</label>
+                                                <input type="text" value={ordenCompra} onChange={(e) => setOrdenCompra(e.target.value)} className={inputCls} />
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             ) : (
                                 <div className="space-y-4">
