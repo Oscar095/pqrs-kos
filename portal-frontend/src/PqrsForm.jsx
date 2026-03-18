@@ -155,8 +155,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-            <div className="glass-card border border-white/10 rounded-[20px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+            <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-2xl h-[100dvh] sm:max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
 
                 {/* Header */}
                 <div className="px-6 py-4 border-b border-white/5 flex justify-between items-center">

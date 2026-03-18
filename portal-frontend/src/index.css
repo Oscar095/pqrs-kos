@@ -242,6 +242,19 @@ input:focus, select:focus, textarea:focus {
 }
 .animate-count { animation: countUp 0.6s ease-out forwards; }
 
+/* ── Safe area utilities ── */
+@layer utilities {
+  .pb-safe-nav {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 4rem);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
 /* ── Noise texture overlay (subtle) ── */
 .noise-overlay::after {
   content: '';

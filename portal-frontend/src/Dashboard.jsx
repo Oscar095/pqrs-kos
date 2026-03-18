@@ -1,16 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import {
     LogOut, LayoutDashboard, AlertTriangle, CheckCircle,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
     ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
-    Settings, LineChart
+    Settings, LineChart, ShieldCheck
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
 import PqrsDetail from './PqrsDetail';
 import UsersAdmin from './UsersAdmin';
 import Configuracion from './Configuracion';
+import Aprobaciones from './Aprobaciones';
+import BottomNav from './BottomNav';
 
 const API = '/api';
 
@@ -23,6 +25,7 @@ const Dashboard = ({ user, onLogout }) => {
         if (mods.includes('usuarios')) return 'usuarios';
         if (mods.includes('configuracion')) return 'configuracion';
         if (mods.includes('analisis')) return 'analisis';
+        if (mods.includes('aprobaciones')) return 'aprobaciones';
         return 'dashboard';
     });
     const [tickets, setTickets] = useState([]);
@@ -59,7 +62,7 @@ const Dashboard = ({ user, onLogout }) => {
     })();
 
     useEffect(() => {
-        if (!['usuarios', 'configuracion', 'analisis'].includes(activeTab)) fetchTickets();
+        if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones'].includes(activeTab)) fetchTickets();
     }, [activeTab]);
 
     const fetchTickets = async () => {
@@ -143,11 +146,13 @@ const Dashboard = ({ user, onLogout }) => {
         hasModule('usuarios') && { id: 'usuarios', label: 'Usuarios', icon: Users },
         hasModule('configuracion') && { id: 'configuracion', label: 'Configuración', icon: Settings },
         hasModule('analisis') && { id: 'analisis', label: 'Análisis', icon: LineChart },
+        hasModule('aprobaciones') && { id: 'aprobaciones', label: 'Aprobaciones', icon: ShieldCheck },
     ].filter(Boolean);
 
     const tabLabel = {
         dashboard: 'Vision General', externas: 'PQRS Externas', internas: 'PQRS Internas',
         usuarios: 'Gestion de Usuarios', configuracion: 'Configuración', analisis: 'Análisis',
+        aprobaciones: 'Aprobaciones de Defectos',
     };
 
     // Distribution bar
@@ -161,6 +166,20 @@ const Dashboard = ({ user, onLogout }) => {
     const openForm = (tipo) => { setShowFormTipo(tipo); setShowForm(true); };
 
     const isListTab = activeTab === 'externas' || activeTab === 'internas';
+
+    const sortedPendingTickets = useMemo(() => {
+        const prioOrder = { Alta: 0, Media: 1, Baja: 2 };
+        const pending = allTickets.filter(t => t.Estado !== 'Cerrado' && t.Estado !== 'Resuelto');
+        return [...pending].sort((a, b) => {
+            let cmp = 0;
+            if (pendingSort.col === 'id') cmp = a.Id - b.Id;
+            else if (pendingSort.col === 'titulo') cmp = a.Titulo.localeCompare(b.Titulo);
+            else if (pendingSort.col === 'estado') cmp = (a.Estado || '').localeCompare(b.Estado || '');
+            else if (pendingSort.col === 'prioridad') cmp = (prioOrder[a.Prioridad] ?? 9) - (prioOrder[b.Prioridad] ?? 9);
+            else if (pendingSort.col === 'dias') cmp = calcDias(a) - calcDias(b);
+            return pendingSort.dir === 'asc' ? cmp : -cmp;
+        });
+    }, [allTickets, pendingSort]);
 
     return (
         <div className="min-h-screen flex relative noise-overlay">
@@ -245,9 +264,9 @@ const Dashboard = ({ user, onLogout }) => {
                         <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 hover:bg-white/10 rounded-xl transition-colors">
                             <Menu className="w-5 h-5 text-white" />
                         </button>
-                        <div>
-                            <h1 className="text-lg font-bold text-white">{tabLabel[activeTab]}</h1>
-                            <p className="text-xs text-textMuted">
+                        <div className="min-w-0 flex-1">
+                            <h1 className="text-sm sm:text-lg font-bold text-white truncate">{tabLabel[activeTab]}</h1>
+                            <p className="text-xs text-textMuted hidden sm:block">
                                 {new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                             </p>
                         </div>
@@ -260,7 +279,7 @@ const Dashboard = ({ user, onLogout }) => {
                                 <select
                                     value={selectedMonth}
                                     onChange={e => setSelectedMonth(e.target.value)}
-                                    className="pl-9 pr-8 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none cursor-pointer hover:border-primary/30 transition-colors"
+                                    className="pl-9 pr-8 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none cursor-pointer hover:border-primary/30 transition-colors max-w-[160px] sm:max-w-none"
                                     style={{ background: 'rgba(255,255,255,0.05)' }}
                                 >
                                     <option value="all" style={{ background: '#1e2d3d' }}>Todos los meses</option>
@@ -279,23 +298,23 @@ const Dashboard = ({ user, onLogout }) => {
                                     placeholder="Buscar ticket..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-9 pr-4 py-2.5 bg-white/5 rounded-xl text-sm border border-white/10 text-white placeholder:text-textDim transition-all w-48 focus:w-64"
+                                    className="pl-9 pr-4 py-2.5 bg-white/5 rounded-xl text-sm border border-white/10 text-white placeholder:text-textDim transition-all w-32 sm:w-48 focus:w-48 sm:focus:w-64"
                                 />
                             </div>
                         )}
                         {isListTab && user.roleId !== 4 && (
                             <button
                                 onClick={() => openForm(activeTab === 'externas' ? 'Externa' : 'Interna')}
-                                className="bg-gradient-to-r from-primary to-primary-dark text-white pl-3 pr-4 py-2.5 rounded-xl text-sm font-semibold hover:shadow-glow-blue transition-all flex items-center gap-2"
+                                className="bg-gradient-to-r from-primary to-primary-dark text-white p-2.5 sm:pl-3 sm:pr-4 rounded-xl text-sm font-semibold hover:shadow-glow-blue transition-all flex items-center gap-2"
                             >
                                 <Plus className="w-4 h-4" />
-                                Nueva {activeTab === 'externas' ? 'Externa' : 'Interna'}
+                                <span className="hidden sm:inline">Nueva {activeTab === 'externas' ? 'Externa' : 'Interna'}</span>
                             </button>
                         )}
                     </div>
                 </header>
 
-                <div className="flex-1 overflow-auto px-3 pb-6">
+                <div className="flex-1 overflow-auto px-3 pb-safe-nav lg:pb-6">
 
                     {/* Dashboard View */}
                     {activeTab === 'dashboard' && (
@@ -397,7 +416,7 @@ const Dashboard = ({ user, onLogout }) => {
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-3 flex-shrink-0 ml-3">
-                                                    <div className="text-right">
+                                                    <div className="text-right hidden sm:block">
                                                         <span className={`text-xs font-bold ${getDiasBadge(calcDias(t), t.Estado)}`}>
                                                             {calcDias(t)} día{calcDias(t) !== 1 ? 's' : ''}
                                                         </span>
@@ -421,13 +440,13 @@ const Dashboard = ({ user, onLogout }) => {
                                 </div>
                             </div>
                             {/* Registros Pendientes */}
-                            {allTickets.filter(t => t.Estado !== 'Cerrado' && t.Estado !== 'Resuelto').length > 0 && (
+                            {sortedPendingTickets.length > 0 && (
                                 <div className="glass-card rounded-2xl overflow-hidden">
                                     <div className="px-5 py-4 border-b border-white/5 flex items-center justify-between">
                                         <h3 className="text-sm font-bold text-white flex items-center gap-2">
                                             <Clock className="w-4 h-4 text-slaWarning" /> Registros Pendientes
                                             <span className="ml-1 px-2 py-0.5 rounded-full bg-slaWarning/10 text-slaWarning text-[11px] font-bold border border-slaWarning/20">
-                                                {allTickets.filter(t => t.Estado !== 'Cerrado' && t.Estado !== 'Resuelto').length}
+                                                {sortedPendingTickets.length}
                                             </span>
                                         </h3>
                                         {hasModule('pqrs_externas') && (
@@ -439,7 +458,28 @@ const Dashboard = ({ user, onLogout }) => {
                                             </button>
                                         )}
                                     </div>
-                                    <div className="overflow-x-auto">
+                                    {/* CARDS — solo móvil */}
+                                    <div className="sm:hidden divide-y divide-white/[0.04]">
+                                        {sortedPendingTickets.map(t => (
+                                            <div
+                                                key={t.Id}
+                                                onClick={() => setSelectedTicketId(t.Id)}
+                                                className="px-4 py-3.5 flex items-start gap-3 cursor-pointer hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors"
+                                            >
+                                                <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 ${getSlaIndicator(t.Prioridad, t.Estado)}`} />
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-2 mb-1">
+                                                        <span className="text-primary font-mono text-xs font-bold">#{t.Id}</span>
+                                                        <p className="text-sm font-semibold text-white truncate">{t.Titulo}</p>
+                                                    </div>
+                                                    <p className="text-xs text-textDim">{t.Prioridad} · {calcDias(t)}d abierto</p>
+                                                </div>
+                                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border flex-shrink-0 ${estadoBadge(t.Estado)}`}>{t.Estado}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {/* TABLA — tablet/desktop */}
+                                    <div className="hidden sm:block overflow-x-auto">
                                         <table className="w-full text-left">
                                             <thead>
                                                 <tr className="border-b border-white/5">
@@ -466,46 +506,34 @@ const Dashboard = ({ user, onLogout }) => {
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-white/[0.03]">
-                                                {(() => {
-                                                    const prioOrder = { Alta: 0, Media: 1, Baja: 2 };
-                                                    const pending = allTickets.filter(t => t.Estado !== 'Cerrado' && t.Estado !== 'Resuelto');
-                                                    return [...pending].sort((a, b) => {
-                                                        let cmp = 0;
-                                                        if (pendingSort.col === 'id') cmp = a.Id - b.Id;
-                                                        else if (pendingSort.col === 'titulo') cmp = a.Titulo.localeCompare(b.Titulo);
-                                                        else if (pendingSort.col === 'estado') cmp = (a.Estado || '').localeCompare(b.Estado || '');
-                                                        else if (pendingSort.col === 'prioridad') cmp = (prioOrder[a.Prioridad] ?? 9) - (prioOrder[b.Prioridad] ?? 9);
-                                                        else if (pendingSort.col === 'dias') cmp = calcDias(a) - calcDias(b);
-                                                        return pendingSort.dir === 'asc' ? cmp : -cmp;
-                                                    });
-                                                })().map(t => (
-                                                        <tr
-                                                            key={t.Id}
-                                                            onClick={() => setSelectedTicketId(t.Id)}
-                                                            className="hover:bg-white/[0.03] transition-colors cursor-pointer group"
-                                                        >
-                                                            <td className="px-5 py-3 text-sm font-bold text-primary font-mono">#{t.Id}</td>
-                                                            <td className="px-5 py-3 text-sm font-medium text-textMain max-w-xs truncate group-hover:text-white transition-colors" title={t.Titulo}>
-                                                                {t.Titulo}
-                                                            </td>
-                                                            <td className="px-5 py-3">
-                                                                <span className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${estadoBadge(t.Estado)}`}>
-                                                                    {t.Estado}
-                                                                </span>
-                                                            </td>
-                                                            <td className="px-5 py-3">
-                                                                <div className="flex items-center gap-2">
-                                                                    <div className={`w-2 h-2 rounded-full ${getSlaIndicator(t.Prioridad, t.Estado)}`}></div>
-                                                                    <span className="text-xs font-semibold text-textMuted">{t.Prioridad}</span>
-                                                                </div>
-                                                            </td>
-                                                            <td className="px-5 py-3">
-                                                                <span className={`text-sm font-bold ${getDiasBadge(calcDias(t), t.Estado)}`}>
-                                                                    {calcDias(t)} día{calcDias(t) !== 1 ? 's' : ''}
-                                                                </span>
-                                                            </td>
-                                                        </tr>
-                                                    ))}
+                                                {sortedPendingTickets.map(t => (
+                                                    <tr
+                                                        key={t.Id}
+                                                        onClick={() => setSelectedTicketId(t.Id)}
+                                                        className="hover:bg-white/[0.03] transition-colors cursor-pointer group"
+                                                    >
+                                                        <td className="px-5 py-3 text-sm font-bold text-primary font-mono">#{t.Id}</td>
+                                                        <td className="px-5 py-3 text-sm font-medium text-textMain max-w-xs truncate group-hover:text-white transition-colors" title={t.Titulo}>
+                                                            {t.Titulo}
+                                                        </td>
+                                                        <td className="px-5 py-3">
+                                                            <span className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${estadoBadge(t.Estado)}`}>
+                                                                {t.Estado}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-5 py-3">
+                                                            <div className="flex items-center gap-2">
+                                                                <div className={`w-2 h-2 rounded-full ${getSlaIndicator(t.Prioridad, t.Estado)}`}></div>
+                                                                <span className="text-xs font-semibold text-textMuted">{t.Prioridad}</span>
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-5 py-3">
+                                                            <span className={`text-sm font-bold ${getDiasBadge(calcDias(t), t.Estado)}`}>
+                                                                {calcDias(t)} día{calcDias(t) !== 1 ? 's' : ''}
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                ))}
                                             </tbody>
                                         </table>
                                     </div>
@@ -517,7 +545,47 @@ const Dashboard = ({ user, onLogout }) => {
                     {/* List Views (Externas / Internas) */}
                     {isListTab && (
                         <div className="glass-card rounded-2xl overflow-hidden">
-                            <div className="overflow-x-auto">
+                            {/* CARDS — solo móvil */}
+                            <div className="sm:hidden divide-y divide-white/[0.04]">
+                                {loading ? (
+                                    <div className="px-5 py-12 text-center">
+                                        <div className="flex items-center justify-center gap-3">
+                                            <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
+                                            <span className="text-textMuted text-sm">Cargando registros...</span>
+                                        </div>
+                                    </div>
+                                ) : filteredTickets.length === 0 ? (
+                                    <div className="px-5 py-12 text-center text-textMuted text-sm">
+                                        No hay registros encontrados.
+                                    </div>
+                                ) : (
+                                    filteredTickets.map(ticket => (
+                                        <div
+                                            key={ticket.Id}
+                                            onClick={() => setSelectedTicketId(ticket.Id)}
+                                            className="px-4 py-3.5 flex items-start gap-3 cursor-pointer hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors"
+                                        >
+                                            <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 ${getSlaIndicator(ticket.Prioridad, ticket.Estado)}`} />
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-2 mb-1">
+                                                    <span className="text-primary font-mono text-xs font-bold">#{ticket.Id}</span>
+                                                    <p className="text-sm font-semibold text-white truncate">{ticket.Titulo}</p>
+                                                </div>
+                                                <p className="text-xs text-textDim truncate">
+                                                    {activeTab === 'externas' ? (ticket.Cliente_Nombre || '—') : (ticket.AreaDetecta || '—')}
+                                                    {' · '}{new Date(ticket.CreatedAt).toLocaleDateString()}
+                                                </p>
+                                            </div>
+                                            <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${estadoBadge(ticket.Estado)}`}>{ticket.Estado}</span>
+                                                <span className={`text-xs font-bold ${getDiasBadge(calcDias(ticket), ticket.Estado)}`}>{calcDias(ticket)}d</span>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                            {/* TABLA — tablet/desktop */}
+                            <div className="hidden sm:block overflow-x-auto">
                                 <table className="w-full text-left">
                                     <thead>
                                         <tr className="border-b border-white/5">
@@ -600,6 +668,8 @@ const Dashboard = ({ user, onLogout }) => {
                     {activeTab === 'configuracion' && <Configuracion />}
 
                     {/* Analisis - placeholder */}
+                    {activeTab === 'aprobaciones' && <Aprobaciones />}
+
                     {activeTab === 'analisis' && (
                         <div className="flex flex-col items-center justify-center py-24 text-center">
                             <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-4">
@@ -627,6 +697,7 @@ const Dashboard = ({ user, onLogout }) => {
                     onUpdate={fetchTickets}
                 />
             )}
+            <BottomNav navItems={navItems} activeTab={activeTab} setActiveTab={setActiveTab} />
         </div>
     );
 };
@@ -641,7 +712,7 @@ const StatsCard = ({ label, value, icon: Icon, gradient, iconColor, accentClass,
                 </div>
                 {pulse && <div className="w-2.5 h-2.5 rounded-full bg-slaDanger sla-pulse mt-1"></div>}
             </div>
-            <h3 className="text-3xl font-extrabold text-white animate-count">{value}</h3>
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-white animate-count">{value}</h3>
             <p className="text-sm font-semibold text-textMuted mt-1">{label}</p>
         </div>
     </div>

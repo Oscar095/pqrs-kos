@@ -171,6 +171,51 @@ export const initTables = async () => {
       );
     `);
 
+    // ── Aprobaciones de Defectos Tables ────────────────────────────────────────
+
+    // Tipos de Defecto (configuración)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_TiposDefecto' AND xtype='U')
+      CREATE TABLE PQRS_TiposDefecto (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        Nombre NVARCHAR(100) NOT NULL,
+        Descripcion NVARCHAR(255),
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    // Aprobaciones (registros principales)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Aprobaciones' AND xtype='U')
+      CREATE TABLE PQRS_Aprobaciones (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        TipoDefectoId INT FOREIGN KEY REFERENCES PQRS_TiposDefecto(Id),
+        AprobadoPorUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NOT NULL,
+        FechaAprobacion DATE NOT NULL,
+        Observaciones NVARCHAR(MAX),
+        CreatedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE(),
+        UpdatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    // Aprobaciones Adjuntos (fotos del defecto)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_AprobacionesAdjuntos' AND xtype='U')
+      CREATE TABLE PQRS_AprobacionesAdjuntos (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        AprobacionId INT FOREIGN KEY REFERENCES PQRS_Aprobaciones(Id),
+        UploadedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        FileName NVARCHAR(255),
+        StoredName NVARCHAR(255),
+        MimeType NVARCHAR(100),
+        FileSize INT,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+
     console.log('Database schema initialization complete.');
 };
 

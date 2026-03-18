@@ -23,6 +23,7 @@ import pqrsRoutes from './routes/pqrsRoutes.js';
 import usersRoutes from './routes/usersRoutes.js';
 import configuracionRoutes from './routes/configuracionRoutes.js';
 import siesaRoutes from './routes/siesaRoutes.js';
+import aprobacionesRoutes from './routes/aprobacionesRoutes.js';
 
 // Health check + deployment diagnostics
 app.get('/api/health', (req, res) => {
@@ -48,6 +49,7 @@ app.use('/api/pqrs', pqrsRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/configuracion', configuracionRoutes);
 app.use('/api/siesa', siesaRoutes);
+app.use('/api/aprobaciones', aprobacionesRoutes);
 
 // Serve React frontend static files
 const publicDir = join(__dirname, 'public');

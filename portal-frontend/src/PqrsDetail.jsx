@@ -141,11 +141,11 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     );
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-            <div className="glass-card border border-white/10 rounded-[20px] w-full max-w-4xl h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+            <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-4xl h-[100dvh] sm:h-[90vh] flex flex-col overflow-hidden shadow-2xl">
 
                 {/* Header */}
-                <div className="px-6 py-4 border-b border-white/5 flex justify-between items-start">
+                <div className="px-4 sm:px-6 py-4 border-b border-white/5 flex justify-between items-start">
                     <div>
                         <div className="flex items-center gap-3 mb-1.5 flex-wrap">
                             <span className="text-textDim font-mono text-sm">#{ticket.Id}</span>
@@ -173,7 +173,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                 <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
 
                     {/* Left panel */}
-                    <div className="w-full md:w-[300px] border-r border-white/5 bg-black/10 p-5 overflow-y-auto space-y-4">
+                    <div className="w-full md:w-[300px] border-r border-white/5 bg-black/10 p-4 md:p-5 overflow-y-auto space-y-4 max-h-64 md:max-h-none">
 
                         {/* Estado */}
                         <div className="glass border border-white/5 p-4 rounded-xl">
