@@ -4,6 +4,7 @@ const BottomNav = ({ navItems, activeTab, setActiveTab }) => {
         dashboard: 'Inicio', externas: 'Externas', internas: 'Internas',
         usuarios: 'Usuarios', configuracion: 'Config', analisis: 'Análisis',
         aprobaciones: 'Aprob.',
+        evidencias: 'Evidencias',
     };
     return (
         <nav

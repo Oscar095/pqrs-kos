@@ -4,7 +4,7 @@ import {
     LogOut, LayoutDashboard, AlertTriangle, CheckCircle,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
     ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
-    Settings, LineChart, ShieldCheck
+    Settings, LineChart, ShieldCheck, FileImage
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
@@ -12,6 +12,7 @@ import PqrsDetail from './PqrsDetail';
 import UsersAdmin from './UsersAdmin';
 import Configuracion from './Configuracion';
 import Aprobaciones from './Aprobaciones';
+import Evidencias from './Evidencias';
 import BottomNav from './BottomNav';
 
 const API = '/api';
@@ -26,6 +27,7 @@ const Dashboard = ({ user, onLogout }) => {
         if (mods.includes('configuracion')) return 'configuracion';
         if (mods.includes('analisis')) return 'analisis';
         if (mods.includes('aprobaciones')) return 'aprobaciones';
+        if (mods.includes('evidencias')) return 'evidencias';
         return 'dashboard';
     });
     const [tickets, setTickets] = useState([]);
@@ -62,7 +64,7 @@ const Dashboard = ({ user, onLogout }) => {
     })();
 
     useEffect(() => {
-        if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones'].includes(activeTab)) fetchTickets();
+        if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones', 'evidencias'].includes(activeTab)) fetchTickets();
     }, [activeTab]);
 
     const fetchTickets = async () => {
@@ -147,12 +149,14 @@ const Dashboard = ({ user, onLogout }) => {
         hasModule('configuracion') && { id: 'configuracion', label: 'Configuración', icon: Settings },
         hasModule('analisis') && { id: 'analisis', label: 'Análisis', icon: LineChart },
         hasModule('aprobaciones') && { id: 'aprobaciones', label: 'Aprobaciones', icon: ShieldCheck },
+        hasModule('evidencias') && { id: 'evidencias', label: 'Registros y Evidencias', icon: FileImage },
     ].filter(Boolean);
 
     const tabLabel = {
         dashboard: 'Vision General', externas: 'PQRS Externas', internas: 'PQRS Internas',
         usuarios: 'Gestion de Usuarios', configuracion: 'Configuración', analisis: 'Análisis',
         aprobaciones: 'Aprobaciones de Defectos',
+        evidencias: 'Registros y Evidencias',
     };
 
     // Distribution bar
@@ -669,6 +673,8 @@ const Dashboard = ({ user, onLogout }) => {
 
                     {/* Analisis - placeholder */}
                     {activeTab === 'aprobaciones' && <Aprobaciones />}
+
+                    {activeTab === 'evidencias' && <Evidencias />}
 
                     {activeTab === 'analisis' && (
                         <div className="flex flex-col items-center justify-center py-24 text-center">

@@ -1,43 +1,86 @@
-kxweb-ref/
-
 # Dependencies
 node_modules/
+**/node_modules/
+.pnp
+.pnp.js
 
 # Environment variables
 .env
+.env.local
 .env.test
+.env.test.local
+.env.development
+.env.development.local
+.env.production
+.env.production.local
 .env*.local
+**/.env
+**/.env.*
+
+# Vite / Frontend build output
+portal-frontend/dist/
+portal-frontend/dist-ssr/
+dist/
+dist-ssr/
+build/
+
+# Backend public (built frontend - se genera con vite build)
+portal-backend/public/
 
 # Logs
 logs/
 *.log
 npm-debug.log*
-
-# Vite / Frontend build output
-portal-frontend/dist/
-dist-ssr/
-*.local
-
-# Backend public (built frontend - se genera con vite build)
-portal-backend/public/
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
 # OS generated files
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
 Thumbs.db
+ehthumbs.db
+Desktop.ini
 
 # IDEs and Editors
 .vscode/
 .idea/
 *.suo
+*.ntvs*
+*.njsproj
+*.sln
 *.sw?
 
 # Coverage
 coverage/
 *.lcov
+.nyc_output/
 
 # TypeScript cache
 *.tsbuildinfo
 
-# npm
+# npm / yarn
 .npm
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
 *.tgz
+
+# Cache
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+
+# Testing
+/cypress/videos/
+/cypress/screenshots/
+
+# Misc
+*.local
+kxweb-ref/

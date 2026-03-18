@@ -12,6 +12,8 @@ const ALL_MODULES = [
     { key: 'configuracion', label: 'Configuracion' },
     { key: 'analisis', label: 'Analisis' },
     { key: 'motivos', label: 'Motivos Detalle (Tickets)' },
+    { key: 'aprobaciones', label: 'Aprobaciones' },
+    { key: 'evidencias', label: 'Registros y Evidencias' },
 ];
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });

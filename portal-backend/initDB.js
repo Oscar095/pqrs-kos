@@ -223,6 +223,42 @@ export const initTables = async () => {
       );
     `);
 
+    // ── Registros y Evidencias Tables ─────────────────────────────────────────
+
+    // PQRS_Registros: registros de evidencia por área y tipo de defecto
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Registros' AND xtype='U')
+      CREATE TABLE PQRS_Registros (
+        Id                INT PRIMARY KEY IDENTITY(1,1),
+        AreaId            INT NULL FOREIGN KEY REFERENCES PQRS_Areas(Id),
+        TipoDefectoId     INT NULL FOREIGN KEY REFERENCES PQRS_TiposDefecto(Id),
+        ResponsableUserId INT NOT NULL FOREIGN KEY REFERENCES PQRS_Users(Id),
+        AprobacionId      INT NULL FOREIGN KEY REFERENCES PQRS_Aprobaciones(Id),
+        FechaRegistro     DATE NOT NULL,
+        Titulo            NVARCHAR(200) NOT NULL,
+        Descripcion       NVARCHAR(MAX) NULL,
+        CreatedByUserId   INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        IsActive          BIT DEFAULT 1,
+        CreatedAt         DATETIME DEFAULT GETDATE(),
+        UpdatedAt         DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    // PQRS_RegistrosAdjuntos: imágenes del registro (blob path: evidencias/{id}/...)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_RegistrosAdjuntos' AND xtype='U')
+      CREATE TABLE PQRS_RegistrosAdjuntos (
+        Id               INT PRIMARY KEY IDENTITY(1,1),
+        RegistroId       INT NOT NULL FOREIGN KEY REFERENCES PQRS_Registros(Id),
+        UploadedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        FileName         NVARCHAR(255),
+        StoredName       NVARCHAR(500),
+        MimeType         NVARCHAR(100),
+        FileSize         INT,
+        CreatedAt        DATETIME DEFAULT GETDATE()
+      );
+    `);
+
     console.log('Database schema initialization complete.');
 };
 
