@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { X, Send, Building2, Factory, Paperclip, FileText, Trash2, Loader2 } from 'lucide-react';
+import { X, Send, Building2, Factory, Paperclip, FileText, Trash2, Loader2, Search } from 'lucide-react';
 
 const API = '/api';
 
@@ -25,6 +25,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     // Interna fields
     const [loteProduccion, setLoteProduccion] = useState('');
     const [areaDetecta, setAreaDetecta] = useState('');
+    const [ordenProduccion, setOrdenProduccion] = useState('');
+    const [opData, setOpData] = useState(null);
+    const [loadingOp, setLoadingOp] = useState(false);
+    const [opError, setOpError] = useState('');
 
     const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -99,6 +103,25 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         }
     };
 
+    const buscarOP = async () => {
+        if (!ordenProduccion.trim()) return;
+        setLoadingOp(true);
+        setOpData(null);
+        setOpError('');
+        try {
+            const res = await axios.get(`${API}/siesa/ops`, {
+                headers: authHeaders,
+                params: { op: ordenProduccion.trim() }
+            });
+            setOpData(res.data);
+            if (!res.data?.Datos?.length) setOpError('No se encontraron registros para esa OP.');
+        } catch {
+            setOpError('Error al consultar la OP. Verifique que el servicio este activo.');
+        } finally {
+            setLoadingOp(false);
+        }
+    };
+
     const handleFilesChange = (e) => {
         const selected = Array.from(e.target.files);
         setFiles(prev => {
@@ -132,6 +155,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         } else {
             formData.append('LoteProduccion', loteProduccion);
             formData.append('AreaDetecta', areaDetecta);
+            formData.append('OrdenProduccion', ordenProduccion);
         }
         files.forEach(f => formData.append('attachments', f));
 
@@ -359,6 +383,59 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                             <label className="block text-sm font-medium text-textMuted mb-1.5">Area que Detecta <span className="text-red-400">*</span></label>
                                             <input type="text" required value={areaDetecta} onChange={(e) => setAreaDetecta(e.target.value)} placeholder="Ej. Bodega, Impresion, Empaque" className={inputCls} />
                                         </div>
+                                    </div>
+
+                                    {/* Orden de Produccion */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Orden de Produccion (OP)</label>
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                value={ordenProduccion}
+                                                onChange={(e) => { setOrdenProduccion(e.target.value); setOpData(null); setOpError(''); }}
+                                                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), buscarOP())}
+                                                placeholder="Ej. OP-00123"
+                                                className={`${inputCls} flex-1`}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={buscarOP}
+                                                disabled={loadingOp || !ordenProduccion.trim()}
+                                                className="px-4 py-3 rounded-xl bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20 transition-colors disabled:opacity-40 flex items-center gap-2 text-sm font-medium flex-shrink-0"
+                                            >
+                                                {loadingOp
+                                                    ? <Loader2 className="w-4 h-4 animate-spin" />
+                                                    : <Search className="w-4 h-4" />}
+                                                Buscar
+                                            </button>
+                                        </div>
+
+                                        {/* Error OP */}
+                                        {opError && (
+                                            <p className="mt-2 text-xs text-red-400">{opError}</p>
+                                        )}
+
+                                        {/* Resultados OP */}
+                                        {opData?.Datos?.length > 0 && (
+                                            <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 overflow-hidden">
+                                                <div className="px-4 py-2 border-b border-primary/10 flex items-center justify-between">
+                                                    <span className="text-xs font-bold text-primary uppercase tracking-widest">Especificaciones de la OP</span>
+                                                    <span className="text-[10px] text-textDim">{opData.total} registro(s)</span>
+                                                </div>
+                                                <div className="p-4 space-y-2 max-h-48 overflow-y-auto">
+                                                    {opData.Datos.map((item, idx) => (
+                                                        <div key={idx} className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                                                            {Object.entries(item).map(([key, val]) => (
+                                                                <div key={key} className="contents">
+                                                                    <span className="text-textDim truncate">{key}</span>
+                                                                    <span className="text-white truncate">{val ?? '—'}</span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             )}
