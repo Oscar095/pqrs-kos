@@ -155,7 +155,7 @@ export const createAprobacion = async (req, res) => {
         res.status(201).json({ message: 'Aprobación creada exitosamente', aprobacionId });
     } catch (error) {
         console.error('createAprobacion error:', error);
-        res.status(500).json({ message: 'Error al crear la aprobación' });
+        res.status(500).json({ message: 'Error al crear la aprobación', detail: error.message });
     }
 };
 

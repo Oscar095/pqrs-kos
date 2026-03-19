@@ -98,7 +98,7 @@ const Aprobaciones = () => {
             setShowModal(false);
             loadAprobaciones();
         } catch (e) {
-            alert(e.response?.data?.message || 'Error al guardar');
+            alert(e.response?.data?.detail || e.response?.data?.message || 'Error al guardar');
         } finally { setSaving(false); }
     };
 

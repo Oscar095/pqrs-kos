@@ -277,6 +277,15 @@ export const initTables = async () => {
         ALTER TABLE PQRS_Aprobaciones ADD AprobadorId INT NULL;
     `);
 
+    // Migration: Make AprobadoPorUserId nullable (ahora se usa AprobadorId del catálogo)
+    await pool.request().query(`
+      IF EXISTS (
+        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_NAME='PQRS_Aprobaciones' AND COLUMN_NAME='AprobadoPorUserId' AND IS_NULLABLE='NO'
+      )
+      ALTER TABLE PQRS_Aprobaciones ALTER COLUMN AprobadoPorUserId INT NULL;
+    `);
+
     console.log('Database schema initialization complete.');
 };
 
