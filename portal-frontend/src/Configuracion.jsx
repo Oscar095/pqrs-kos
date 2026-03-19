@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronRight, Tag, Layers, List, Building2, ShieldAlert } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronRight, Tag, Layers, List, Building2, ShieldAlert, UserCheck } from 'lucide-react';
 
 const API = '/api';
 
@@ -483,12 +483,83 @@ const TiposDefecto = () => {
     );
 };
 
+// ── SECCIÓN: Aprobadores ─────────────────────────────────────────────────────
+const Aprobadores = () => {
+    const [rows, setRows] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [modal, setModal] = useState(null);
+    const [form, setForm] = useState({});
+    const [saving, setSaving] = useState(false);
+
+    const load = async () => {
+        setLoading(true);
+        try {
+            const res = await axios.get(`${API}/configuracion/aprobadores`, { headers: authHeaders() });
+            setRows(res.data);
+        } finally { setLoading(false); }
+    };
+
+    useEffect(() => { load(); }, []);
+
+    const openAdd = () => { setForm({ Nombre: '', Cargo: '' }); setModal('add'); };
+    const openEdit = (row) => { setForm({ Nombre: row.Nombre, Cargo: row.Cargo || '' }); setModal(row.Id); };
+
+    const save = async () => {
+        setSaving(true);
+        try {
+            if (modal === 'add') {
+                await axios.post(`${API}/configuracion/aprobadores`, form, { headers: authHeaders() });
+            } else {
+                await axios.put(`${API}/configuracion/aprobadores/${modal}`, form, { headers: authHeaders() });
+            }
+            setModal(null);
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al guardar'); }
+        finally { setSaving(false); }
+    };
+
+    const remove = async (row) => {
+        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
+        await axios.delete(`${API}/configuracion/aprobadores/${row.Id}`, { headers: authHeaders() });
+        load();
+    };
+
+    const fields = [
+        { key: 'Nombre', label: 'Nombre', required: true, placeholder: 'Ej: Juan Pérez' },
+        { key: 'Cargo', label: 'Cargo', placeholder: 'Ej: Jefe de Calidad' },
+    ];
+
+    return (
+        <>
+            <CrudTable title="Aprobadores" icon={UserCheck}
+                columns={[
+                    { key: 'Nombre', label: 'Nombre' },
+                    { key: 'Cargo', label: 'Cargo' },
+                    { key: 'IsActive', label: 'Estado', render: r => (
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
+                            {r.IsActive ? 'Activo' : 'Inactivo'}
+                        </span>
+                    )},
+                ]}
+                rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
+            />
+            {modal !== null && (
+                <Modal title={modal === 'add' ? 'Nuevo Aprobador' : 'Editar Aprobador'}
+                    fields={fields} values={form}
+                    onChange={(k, v) => setForm(p => ({ ...p, [k]: v }))}
+                    onSave={save} onClose={() => setModal(null)} saving={saving} />
+            )}
+        </>
+    );
+};
+
 // ── MAIN COMPONENT ────────────────────────────────────────────────────────────
 const TABS = [
     { key: 'tipos', label: 'Tipos de Solicitud', icon: Tag },
     { key: 'motivos', label: 'Motivos', icon: Layers },
     { key: 'areas', label: 'Áreas', icon: Building2 },
     { key: 'tiposDefecto', label: 'Tipos de Defecto', icon: ShieldAlert },
+    { key: 'aprobadores', label: 'Aprobadores', icon: UserCheck },
 ];
 
 const Configuracion = () => {
@@ -518,6 +589,7 @@ const Configuracion = () => {
             {tab === 'motivos' && <Motivos />}
             {tab === 'areas' && <Areas />}
             {tab === 'tiposDefecto' && <TiposDefecto />}
+            {tab === 'aprobadores' && <Aprobadores />}
         </div>
     );
 };

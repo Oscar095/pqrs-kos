@@ -319,3 +319,67 @@ export const deleteArea = async (req, res) => {
         res.status(500).json({ message: 'Error al desactivar área' });
     }
 };
+
+// ── APROBADORES ──────────────────────────────────────────────────────────────
+
+export const getAprobadores = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const result = await pool.request().query(
+            `SELECT Id, Nombre, Cargo, IsActive FROM PQRS_Aprobadores ORDER BY Nombre`
+        );
+        res.json(result.recordset);
+    } catch (e) {
+        console.error('getAprobadores error:', e);
+        res.status(500).json({ message: 'Error al obtener aprobadores' });
+    }
+};
+
+export const createAprobador = async (req, res) => {
+    const { Nombre, Cargo } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        const result = await pool.request()
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('Cargo', sql.NVarChar, Cargo?.trim() || null)
+            .query(`INSERT INTO PQRS_Aprobadores (Nombre, Cargo)
+                    OUTPUT INSERTED.Id, INSERTED.Nombre, INSERTED.Cargo, INSERTED.IsActive
+                    VALUES (@Nombre, @Cargo)`);
+        res.status(201).json(result.recordset[0]);
+    } catch (e) {
+        console.error('createAprobador error:', e);
+        res.status(500).json({ message: 'Error al crear aprobador' });
+    }
+};
+
+export const updateAprobador = async (req, res) => {
+    const { id } = req.params;
+    const { Nombre, Cargo, IsActive } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('Cargo', sql.NVarChar, Cargo?.trim() || null)
+            .input('IsActive', sql.Bit, IsActive ?? 1)
+            .query(`UPDATE PQRS_Aprobadores SET Nombre=@Nombre, Cargo=@Cargo, IsActive=@IsActive WHERE Id=@Id`);
+        res.json({ message: 'Actualizado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al actualizar aprobador' });
+    }
+};
+
+export const deleteAprobador = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .query(`UPDATE PQRS_Aprobadores SET IsActive=0 WHERE Id=@Id`);
+        res.json({ message: 'Desactivado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al desactivar aprobador' });
+    }
+};

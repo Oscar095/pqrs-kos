@@ -6,6 +6,7 @@ import {
     getMotivosDetalle, createMotivoDetalle, updateMotivoDetalle, deleteMotivoDetalle,
     getAreas, createArea, updateArea, deleteArea,
     getTiposDefecto, createTipoDefecto, updateTipoDefecto, deleteTipoDefecto,
+    getAprobadores, createAprobador, updateAprobador, deleteAprobador,
 } from '../controllers/configuracionController.js';
 
 const router = express.Router();
@@ -43,5 +44,11 @@ router.get('/tipos-defecto', getTiposDefecto);
 router.post('/tipos-defecto', adminOnly, createTipoDefecto);
 router.put('/tipos-defecto/:id', adminOnly, updateTipoDefecto);
 router.delete('/tipos-defecto/:id', adminOnly, deleteTipoDefecto);
+
+// Aprobadores
+router.get('/aprobadores', getAprobadores);
+router.post('/aprobadores', adminOnly, createAprobador);
+router.put('/aprobadores/:id', adminOnly, updateAprobador);
+router.delete('/aprobadores/:id', adminOnly, deleteAprobador);
 
 export default router;

@@ -11,14 +11,14 @@ const Aprobaciones = () => {
     const [search, setSearch] = useState('');
     const [filterTipo, setFilterTipo] = useState('');
     const [tiposDefecto, setTiposDefecto] = useState([]);
-    const [usuarios, setUsuarios] = useState([]);
+    const [aprobadores, setAprobadores] = useState([]);
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [detailData, setDetailData] = useState(null);
     const [saving, setSaving] = useState(false);
 
     const [form, setForm] = useState({
-        TipoDefectoId: '', AprobadoPorUserId: '', FechaAprobacion: '', Observaciones: ''
+        TipoDefectoId: '', AprobadorId: '', FechaAprobacion: '', Observaciones: ''
     });
     const [fotos, setFotos] = useState([]);
     const [fotoPreviews, setFotoPreviews] = useState([]);
@@ -38,12 +38,12 @@ const Aprobaciones = () => {
 
     const loadCatalogs = async () => {
         try {
-            const [tdRes, usRes] = await Promise.all([
+            const [tdRes, apRes] = await Promise.all([
                 axios.get(`${API}/configuracion/tipos-defecto`, { headers: authHeaders() }),
-                axios.get(`${API}/users`, { headers: authHeaders() }),
+                axios.get(`${API}/configuracion/aprobadores`, { headers: authHeaders() }),
             ]);
             setTiposDefecto(tdRes.data.filter(t => t.IsActive));
-            setUsuarios(usRes.data.filter(u => u.IsActive));
+            setAprobadores(apRes.data.filter(a => a.IsActive));
         } catch (e) { console.error(e); }
     };
 
@@ -52,7 +52,7 @@ const Aprobaciones = () => {
 
     const openCreate = () => {
         setEditingId(null);
-        setForm({ TipoDefectoId: '', AprobadoPorUserId: '', FechaAprobacion: '', Observaciones: '' });
+        setForm({ TipoDefectoId: '', AprobadorId: '', FechaAprobacion: '', Observaciones: '' });
         setFotos([]);
         setFotoPreviews([]);
         setShowModal(true);
@@ -62,7 +62,7 @@ const Aprobaciones = () => {
         setEditingId(row.Id);
         setForm({
             TipoDefectoId: row.TipoDefectoId || '',
-            AprobadoPorUserId: row.AprobadoPorUserId || '',
+            AprobadorId: row.AprobadorId || '',
             FechaAprobacion: row.FechaAprobacion ? row.FechaAprobacion.split('T')[0] : '',
             Observaciones: row.Observaciones || ''
         });
@@ -78,7 +78,7 @@ const Aprobaciones = () => {
     };
 
     const handleSave = async () => {
-        if (!form.AprobadoPorUserId) return alert('Selecciona quién aprobó');
+        if (!form.AprobadorId) return alert('Selecciona quién aprobó');
         if (!form.FechaAprobacion) return alert('La fecha de aprobación es requerida');
         setSaving(true);
         try {
@@ -87,7 +87,7 @@ const Aprobaciones = () => {
             } else {
                 const fd = new FormData();
                 fd.append('TipoDefectoId', form.TipoDefectoId);
-                fd.append('AprobadoPorUserId', form.AprobadoPorUserId);
+                fd.append('AprobadorId', form.AprobadorId);
                 fd.append('FechaAprobacion', form.FechaAprobacion);
                 fd.append('Observaciones', form.Observaciones);
                 fotos.forEach(f => fd.append('fotos', f));
@@ -247,12 +247,12 @@ const Aprobaciones = () => {
                             {/* Aprobado Por */}
                             <div>
                                 <label className="block text-sm font-semibold text-textMuted mb-1.5">Aprobado Por <span className="text-red-400">*</span></label>
-                                <select value={form.AprobadoPorUserId} onChange={e => setForm(p => ({ ...p, AprobadoPorUserId: e.target.value }))}
+                                <select value={form.AprobadorId} onChange={e => setForm(p => ({ ...p, AprobadorId: e.target.value }))}
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm"
                                     style={{ background: '#1e2d3d' }}>
-                                    <option value="" style={{ background: '#1e2d3d' }}>— Seleccionar usuario —</option>
-                                    {usuarios.map(u => (
-                                        <option key={u.Id} value={u.Id} style={{ background: '#1e2d3d' }}>{u.Name} ({u.RoleName})</option>
+                                    <option value="" style={{ background: '#1e2d3d' }}>— Seleccionar aprobador —</option>
+                                    {aprobadores.map(a => (
+                                        <option key={a.Id} value={a.Id} style={{ background: '#1e2d3d' }}>{a.Nombre}{a.Cargo ? ` (${a.Cargo})` : ''}</option>
                                     ))}
                                 </select>
                             </div>

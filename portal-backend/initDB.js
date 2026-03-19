@@ -178,6 +178,18 @@ export const initTables = async () => {
       );
     `);
 
+    // Aprobadores (catálogo de personas que aprueban)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Aprobadores' AND xtype='U')
+      CREATE TABLE PQRS_Aprobadores (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        Nombre NVARCHAR(150) NOT NULL,
+        Cargo NVARCHAR(100),
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+
     // ── Aprobaciones de Defectos Tables ────────────────────────────────────────
 
     // Tipos de Defecto (configuración)
@@ -257,6 +269,12 @@ export const initTables = async () => {
         FileSize         INT,
         CreatedAt        DATETIME DEFAULT GETDATE()
       );
+    `);
+
+    // Migration: Add AprobadorId column to PQRS_Aprobaciones (nuevo catálogo de aprobadores)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Aprobaciones' AND COLUMN_NAME='AprobadorId')
+        ALTER TABLE PQRS_Aprobaciones ADD AprobadorId INT NULL;
     `);
 
     console.log('Database schema initialization complete.');

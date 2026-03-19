@@ -2,6 +2,7 @@ import { sql, connectDB } from '../config/db.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import { AVAILABLE_MODULES } from './usersController.js';
 dotenv.config();
 
 export const login = async (req, res) => {
@@ -37,9 +38,8 @@ export const login = async (req, res) => {
         }
 
         // Admin siempre tiene todos los modulos
-        const ALL_MODULES = ['dashboard', 'pqrs_externas', 'pqrs_internas', 'usuarios', 'configuracion', 'analisis', 'motivos'];
         const modules = user.RoleId === 1
-            ? ALL_MODULES
+            ? AVAILABLE_MODULES
             : (user.Modules ? user.Modules.split(',').map(m => m.trim()).filter(Boolean) : []);
 
         // Generate token

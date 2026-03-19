@@ -21,19 +21,21 @@ export const getAprobaciones = async (req, res) => {
 
         let query = `
             SELECT a.Id, a.FechaAprobacion, a.Observaciones, a.IsActive, a.CreatedAt,
+                   a.AprobadorId, a.TipoDefectoId,
                    td.Nombre AS TipoDefectoNombre,
-                   ua.Name AS AprobadoPorNombre,
+                   COALESCE(ap.Nombre, ua.Name) AS AprobadoPorNombre,
                    uc.Name AS CreatedByNombre,
                    (SELECT COUNT(*) FROM PQRS_AprobacionesAdjuntos adj WHERE adj.AprobacionId = a.Id) AS NumFotos
             FROM PQRS_Aprobaciones a
             LEFT JOIN PQRS_TiposDefecto td ON a.TipoDefectoId = td.Id
+            LEFT JOIN PQRS_Aprobadores ap ON a.AprobadorId = ap.Id
             LEFT JOIN PQRS_Users ua ON a.AprobadoPorUserId = ua.Id
             LEFT JOIN PQRS_Users uc ON a.CreatedByUserId = uc.Id
             WHERE a.IsActive = 1
         `;
 
         if (search) {
-            query += ` AND (td.Nombre LIKE @Search OR ua.Name LIKE @Search OR a.Observaciones LIKE @Search)`;
+            query += ` AND (td.Nombre LIKE @Search OR ap.Nombre LIKE @Search OR ua.Name LIKE @Search OR a.Observaciones LIKE @Search)`;
             request.input('Search', sql.NVarChar, `%${search}%`);
         }
 
@@ -61,10 +63,11 @@ export const getAprobacionById = async (req, res) => {
             .input('Id', sql.Int, id)
             .query(`
                 SELECT a.*, td.Nombre AS TipoDefectoNombre,
-                       ua.Name AS AprobadoPorNombre,
+                       COALESCE(ap.Nombre, ua.Name) AS AprobadoPorNombre,
                        uc.Name AS CreatedByNombre
                 FROM PQRS_Aprobaciones a
                 LEFT JOIN PQRS_TiposDefecto td ON a.TipoDefectoId = td.Id
+                LEFT JOIN PQRS_Aprobadores ap ON a.AprobadorId = ap.Id
                 LEFT JOIN PQRS_Users ua ON a.AprobadoPorUserId = ua.Id
                 LEFT JOIN PQRS_Users uc ON a.CreatedByUserId = uc.Id
                 WHERE a.Id = @Id
@@ -97,11 +100,11 @@ export const getAprobacionById = async (req, res) => {
 
 export const createAprobacion = async (req, res) => {
     try {
-        const { TipoDefectoId, AprobadoPorUserId, FechaAprobacion, Observaciones } = req.body;
+        const { TipoDefectoId, AprobadorId, FechaAprobacion, Observaciones } = req.body;
         const userId = req.user.userId;
 
-        if (!AprobadoPorUserId) {
-            return res.status(400).json({ message: 'El usuario aprobador es requerido' });
+        if (!AprobadorId) {
+            return res.status(400).json({ message: 'El aprobador es requerido' });
         }
         if (!FechaAprobacion) {
             return res.status(400).json({ message: 'La fecha de aprobación es requerida' });
@@ -110,14 +113,14 @@ export const createAprobacion = async (req, res) => {
         const pool = await connectDB();
         const result = await pool.request()
             .input('TipoDefectoId', sql.Int, TipoDefectoId || null)
-            .input('AprobadoPorUserId', sql.Int, parseInt(AprobadoPorUserId))
+            .input('AprobadorId', sql.Int, parseInt(AprobadorId))
             .input('FechaAprobacion', sql.Date, FechaAprobacion)
             .input('Observaciones', sql.NVarChar, Observaciones || null)
             .input('CreatedByUserId', sql.Int, userId)
             .query(`
-                INSERT INTO PQRS_Aprobaciones (TipoDefectoId, AprobadoPorUserId, FechaAprobacion, Observaciones, CreatedByUserId)
+                INSERT INTO PQRS_Aprobaciones (TipoDefectoId, AprobadorId, FechaAprobacion, Observaciones, CreatedByUserId)
                 OUTPUT INSERTED.Id
-                VALUES (@TipoDefectoId, @AprobadoPorUserId, @FechaAprobacion, @Observaciones, @CreatedByUserId)
+                VALUES (@TipoDefectoId, @AprobadorId, @FechaAprobacion, @Observaciones, @CreatedByUserId)
             `);
 
         const aprobacionId = result.recordset[0].Id;
@@ -159,7 +162,7 @@ export const createAprobacion = async (req, res) => {
 export const updateAprobacion = async (req, res) => {
     try {
         const { id } = req.params;
-        const { TipoDefectoId, AprobadoPorUserId, FechaAprobacion, Observaciones } = req.body;
+        const { TipoDefectoId, AprobadorId, FechaAprobacion, Observaciones } = req.body;
         const userId = req.user.userId;
 
         const pool = await connectDB();
@@ -177,8 +180,8 @@ export const updateAprobacion = async (req, res) => {
             return res.status(403).json({ message: 'No tienes permisos para editar esta aprobación' });
         }
 
-        if (!AprobadoPorUserId) {
-            return res.status(400).json({ message: 'El usuario aprobador es requerido' });
+        if (!AprobadorId) {
+            return res.status(400).json({ message: 'El aprobador es requerido' });
         }
         if (!FechaAprobacion) {
             return res.status(400).json({ message: 'La fecha de aprobación es requerida' });
@@ -187,12 +190,12 @@ export const updateAprobacion = async (req, res) => {
         await pool.request()
             .input('Id', sql.Int, id)
             .input('TipoDefectoId', sql.Int, TipoDefectoId || null)
-            .input('AprobadoPorUserId', sql.Int, parseInt(AprobadoPorUserId))
+            .input('AprobadorId', sql.Int, parseInt(AprobadorId))
             .input('FechaAprobacion', sql.Date, FechaAprobacion)
             .input('Observaciones', sql.NVarChar, Observaciones || null)
             .query(`
                 UPDATE PQRS_Aprobaciones
-                SET TipoDefectoId=@TipoDefectoId, AprobadoPorUserId=@AprobadoPorUserId,
+                SET TipoDefectoId=@TipoDefectoId, AprobadorId=@AprobadorId,
                     FechaAprobacion=@FechaAprobacion, Observaciones=@Observaciones, UpdatedAt=GETDATE()
                 WHERE Id=@Id
             `);
