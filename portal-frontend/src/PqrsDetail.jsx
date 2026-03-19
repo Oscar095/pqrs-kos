@@ -170,10 +170,10 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
+                <div className="flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row">
 
                     {/* Left panel */}
-                    <div className="w-full md:w-[300px] border-r border-white/5 bg-black/10 p-4 md:p-5 overflow-y-auto space-y-4 max-h-64 md:max-h-none">
+                    <div className="w-full md:w-[300px] border-r border-white/5 bg-black/10 p-4 md:p-5 md:overflow-y-auto space-y-4 border-b md:border-b-0">
 
                         {/* Estado */}
                         <div className="glass border border-white/5 p-4 rounded-xl">

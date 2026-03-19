@@ -26,7 +26,7 @@ const Login = ({ onLogin }) => {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden noise-overlay">
+        <div className="min-h-screen flex items-center justify-center p-4 relative overflow-y-auto noise-overlay">
             {/* Background */}
             <div className="mesh-bg"></div>
             <div className="bg-orb orb-blue"></div>
@@ -36,9 +36,9 @@ const Login = ({ onLogin }) => {
             <div className="relative z-10 w-full max-w-md">
 
                 {/* Logo header outside card */}
-                <div className="text-center mb-8">
-                    <div className="inline-flex items-center justify-center w-20 h-20 rounded-[24px] bg-gradient-to-br from-primary to-secondary shadow-2xl shadow-primary/30 mb-5">
-                        <img src="/logo-kos.png" alt="Kos Colombia" className="h-12 brightness-0 invert" />
+                <div className="text-center mb-4 sm:mb-8">
+                    <div className="inline-flex items-center justify-center w-14 h-14 sm:w-20 sm:h-20 rounded-[24px] bg-gradient-to-br from-primary to-secondary shadow-2xl shadow-primary/30 mb-4 sm:mb-5">
+                        <img src="/logo-kos.png" alt="Kos Colombia" className="h-8 sm:h-12 brightness-0 invert" />
                     </div>
                     <h1 className="text-3xl font-extrabold text-white">Kos Colombia</h1>
                     <div className="inline-flex items-center gap-2 mt-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20">

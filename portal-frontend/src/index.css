@@ -255,6 +255,38 @@ input:focus, select:focus, textarea:focus {
   }
 }
 
+/* ── Scrollbar hide utility ── */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Prefers reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .mesh-bg::before,
+  .mesh-bg::after {
+    animation: none !important;
+  }
+  .bg-orb {
+    animation: none !important;
+  }
+  .shimmer {
+    animation: none !important;
+  }
+  .sla-pulse {
+    animation: none !important;
+  }
+  .animate-spin {
+    animation: none !important;
+  }
+  .animate-pulse {
+    animation: none !important;
+  }
+}
+
 /* ── Noise texture overlay (subtle) ── */
 .noise-overlay::after {
   content: '';

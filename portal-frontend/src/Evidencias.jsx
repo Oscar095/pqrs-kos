@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, FileImage } from 'lucide-react';
+import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, FileImage, SlidersHorizontal } from 'lucide-react';
 
 const API = '/api';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -22,6 +22,7 @@ const Evidencias = () => {
     const [detailData, setDetailData] = useState(null);
     const [lightboxUrl, setLightboxUrl] = useState(null);
     const [saving, setSaving] = useState(false);
+    const [showFilters, setShowFilters] = useState(false);
 
     const [form, setForm] = useState({
         AreaId: '', TipoDefectoId: '', ResponsableUserId: '', AprobacionId: '',
@@ -30,6 +31,8 @@ const Evidencias = () => {
     const [fotos, setFotos] = useState([]);
     const [fotoPreviews, setFotoPreviews] = useState([]);
     const [adjuntoUrls, setAdjuntoUrls] = useState({});
+
+    const activeFilterCount = [filterTipo, filterArea, filterResponsable, filterFechaDesde, filterFechaHasta].filter(Boolean).length;
 
     const loadEvidencias = async () => {
         setLoading(true);
@@ -158,7 +161,90 @@ const Evidencias = () => {
     return (
         <div className="space-y-4">
             {/* Header con búsqueda y filtros */}
-            <div className="flex flex-wrap items-center gap-3">
+            {/* Mobile: search + filter toggle + new button */}
+            <div className="flex sm:hidden items-center gap-2">
+                <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-textMuted absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                        type="text" placeholder="Buscar..."
+                        value={search} onChange={e => setSearch(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim"
+                    />
+                </div>
+                <button onClick={() => setShowFilters(prev => !prev)}
+                    className={`relative p-2.5 rounded-xl border transition-colors flex-shrink-0 ${showFilters ? 'bg-primary/20 text-primary border-primary/30' : 'bg-white/5 text-textDim border-white/10'}`}>
+                    <SlidersHorizontal className="w-5 h-5" />
+                    {activeFilterCount > 0 && (
+                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                            {activeFilterCount}
+                        </span>
+                    )}
+                </button>
+                <button onClick={openCreate}
+                    className="p-2.5 bg-gradient-to-r from-primary to-primary-dark text-white rounded-xl flex-shrink-0">
+                    <Plus className="w-5 h-5" />
+                </button>
+            </div>
+
+            {/* Mobile collapsible filters */}
+            {showFilters && (
+                <div className="sm:hidden glass-card border border-white/10 rounded-2xl p-4 space-y-3">
+                    <div className="relative">
+                        <select value={filterTipo} onChange={e => setFilterTipo(e.target.value)}
+                            className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none pr-8"
+                            style={selectStyle}>
+                            <option value="" style={selectStyle}>Todos los tipos</option>
+                            {tiposDefecto.map(t => (
+                                <option key={t.Id} value={t.Id} style={selectStyle}>{t.Nombre}</option>
+                            ))}
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-textDim absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                    <div className="relative">
+                        <select value={filterArea} onChange={e => setFilterArea(e.target.value)}
+                            className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none pr-8"
+                            style={selectStyle}>
+                            <option value="" style={selectStyle}>Todas las áreas</option>
+                            {areas.map(a => (
+                                <option key={a.Id} value={a.Id} style={selectStyle}>{a.Nombre}</option>
+                            ))}
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-textDim absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                    <div className="relative">
+                        <select value={filterResponsable} onChange={e => setFilterResponsable(e.target.value)}
+                            className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none pr-8"
+                            style={selectStyle}>
+                            <option value="" style={selectStyle}>Todos los responsables</option>
+                            {usuarios.map(u => (
+                                <option key={u.Id} value={u.Id} style={selectStyle}>{u.Name}</option>
+                            ))}
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-textDim absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Desde</label>
+                            <input type="date" value={filterFechaDesde} onChange={e => setFilterFechaDesde(e.target.value)}
+                                className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white" />
+                        </div>
+                        <div>
+                            <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Hasta</label>
+                            <input type="date" value={filterFechaHasta} onChange={e => setFilterFechaHasta(e.target.value)}
+                                className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white" />
+                        </div>
+                    </div>
+                    {activeFilterCount > 0 && (
+                        <button onClick={() => { setFilterTipo(''); setFilterArea(''); setFilterResponsable(''); setFilterFechaDesde(''); setFilterFechaHasta(''); }}
+                            className="w-full px-3 py-2 text-xs text-textDim hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-colors">
+                            Limpiar filtros
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {/* Desktop: full inline filters */}
+            <div className="hidden sm:flex flex-wrap items-center gap-3">
                 <div className="relative flex-1 min-w-[200px]">
                     <Search className="w-4 h-4 text-textMuted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
@@ -212,9 +298,54 @@ const Evidencias = () => {
                 </button>
             </div>
 
-            {/* Tabla */}
+            {/* Table + Cards */}
             <div className="glass-card border border-white/10 rounded-2xl overflow-hidden">
-                <div className="overflow-x-auto">
+                {/* Mobile card view */}
+                <div className="sm:hidden divide-y divide-white/[0.04]">
+                    {loading ? (
+                        <div className="px-5 py-12 text-center">
+                            <div className="flex items-center justify-center gap-3">
+                                <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
+                                <span className="text-textMuted text-sm">Cargando...</span>
+                            </div>
+                        </div>
+                    ) : evidencias.length === 0 ? (
+                        <div className="px-5 py-12 text-center text-textMuted text-sm">No hay registros de evidencia.</div>
+                    ) : evidencias.map(r => (
+                        <div key={r.Id} onClick={() => openDetail(r.Id)}
+                            className="px-4 py-3.5 cursor-pointer hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-semibold text-white truncate">{r.Titulo}</p>
+                                    <p className="text-xs text-textDim mt-0.5">
+                                        {r.AreaNombre || '—'} · {r.TipoDefectoNombre || '—'}
+                                    </p>
+                                    <p className="text-xs text-textDim mt-0.5">
+                                        {r.ResponsableNombre} · {r.FechaRegistro ? new Date(r.FechaRegistro).toLocaleDateString() : '—'}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                    <span className="flex items-center gap-1 text-xs text-textDim">
+                                        <Image className="w-3.5 h-3.5" /> {r.NumFotos}
+                                    </span>
+                                    <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                                        <button onClick={() => openEdit(r)}
+                                            className="p-2.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                                            <Pencil className="w-5 h-5" />
+                                        </button>
+                                        <button onClick={() => handleDelete(r)}
+                                            className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
+                                            <Trash2 className="w-5 h-5" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                {/* Desktop table view */}
+                <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full text-left">
                         <thead>
                             <tr className="border-b border-white/5">
@@ -282,9 +413,9 @@ const Evidencias = () => {
 
             {/* Modal Crear/Editar */}
             {showModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-                    <div className="glass-card border border-white/10 rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between mb-6">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+                    <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-lg h-[100dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
                             <h3 className="font-bold text-white text-lg">
                                 {editingId ? 'Editar Registro' : 'Nuevo Registro de Evidencia'}
                             </h3>
@@ -292,7 +423,7 @@ const Evidencias = () => {
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
-                        <div className="space-y-4">
+                        <div className="flex-1 overflow-y-auto p-6 space-y-4">
                             {/* Título */}
                             <div>
                                 <label className="block text-sm font-semibold text-textMuted mb-1.5">Título <span className="text-red-400">*</span></label>
@@ -375,7 +506,7 @@ const Evidencias = () => {
                                 </div>
                             )}
                         </div>
-                        <div className="flex gap-3 mt-6">
+                        <div className="flex gap-3 px-6 py-4 border-t border-white/5 flex-shrink-0">
                             <button onClick={() => setShowModal(false)}
                                 className="flex-1 px-4 py-2.5 bg-white/5 hover:bg-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
                                 Cancelar
@@ -391,87 +522,89 @@ const Evidencias = () => {
 
             {/* Modal Detalle */}
             {detailData && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-                    <div className="glass-card border border-white/10 rounded-2xl w-full max-w-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between mb-6">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+                    <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
                             <h3 className="font-bold text-white text-lg flex items-center gap-2">
                                 <FileImage className="w-5 h-5 text-primary" />
-                                Registro #{detailData.registro.Id} — {detailData.registro.Titulo}
+                                <span className="truncate">Registro #{detailData.registro.Id} — {detailData.registro.Titulo}</span>
                             </h3>
-                            <button onClick={() => setDetailData(null)} className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-xl transition-colors">
+                            <button onClick={() => setDetailData(null)} className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-xl transition-colors flex-shrink-0">
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Área</span>
-                                <p className="text-sm text-white mt-1">{detailData.registro.AreaNombre || '—'}</p>
-                            </div>
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Tipo de Defecto</span>
-                                <p className="text-sm text-white mt-1">{detailData.registro.TipoDefectoNombre || '—'}</p>
-                            </div>
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Responsable</span>
-                                <p className="text-sm text-white mt-1">{detailData.registro.ResponsableNombre}</p>
-                            </div>
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Fecha del Registro</span>
-                                <p className="text-sm text-white mt-1">
-                                    {detailData.registro.FechaRegistro
-                                        ? new Date(detailData.registro.FechaRegistro).toLocaleDateString()
-                                        : '—'}
-                                </p>
-                            </div>
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Registrado Por</span>
-                                <p className="text-sm text-white mt-1">{detailData.registro.CreatedByNombre}</p>
-                            </div>
-                            {detailData.registro.AprobacionId && (
+                        <div className="flex-1 overflow-y-auto p-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                                 <div>
-                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Aprobación Relacionada</span>
-                                    <p className="text-sm text-white mt-1">#{detailData.registro.AprobacionId}</p>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Área</span>
+                                    <p className="text-sm text-white mt-1">{detailData.registro.AreaNombre || '—'}</p>
+                                </div>
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Tipo de Defecto</span>
+                                    <p className="text-sm text-white mt-1">{detailData.registro.TipoDefectoNombre || '—'}</p>
+                                </div>
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Responsable</span>
+                                    <p className="text-sm text-white mt-1">{detailData.registro.ResponsableNombre}</p>
+                                </div>
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Fecha del Registro</span>
+                                    <p className="text-sm text-white mt-1">
+                                        {detailData.registro.FechaRegistro
+                                            ? new Date(detailData.registro.FechaRegistro).toLocaleDateString()
+                                            : '—'}
+                                    </p>
+                                </div>
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Registrado Por</span>
+                                    <p className="text-sm text-white mt-1">{detailData.registro.CreatedByNombre}</p>
+                                </div>
+                                {detailData.registro.AprobacionId && (
+                                    <div>
+                                        <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Aprobación Relacionada</span>
+                                        <p className="text-sm text-white mt-1">#{detailData.registro.AprobacionId}</p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {detailData.registro.Descripcion && (
+                                <div className="mb-6">
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Descripción</span>
+                                    <p className="text-sm text-textMuted mt-1 whitespace-pre-wrap">{detailData.registro.Descripcion}</p>
+                                </div>
+                            )}
+
+                            {/* Galería de fotos con lightbox */}
+                            {detailData.adjuntos.length > 0 && (
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold mb-3 block">
+                                        Fotografías ({detailData.adjuntos.length})
+                                    </span>
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                        {detailData.adjuntos.map(adj => (
+                                            <button key={adj.Id} onClick={() => loadAdjuntoUrl(adj.Id)}
+                                                className="group relative aspect-square bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
+                                                {adjuntoUrls[adj.Id] ? (
+                                                    <img src={adjuntoUrls[adj.Id]} alt={adj.FileName}
+                                                        className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <div className="flex flex-col items-center justify-center h-full p-3">
+                                                        <Image className="w-8 h-8 text-textDim group-hover:text-primary transition-colors mb-2" />
+                                                        <span className="text-[11px] text-textDim text-center truncate w-full">{adj.FileName}</span>
+                                                    </div>
+                                                )}
+                                                <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                                    <Eye className="w-6 h-6 text-primary" />
+                                                </div>
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
                         </div>
 
-                        {detailData.registro.Descripcion && (
-                            <div className="mb-6">
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Descripción</span>
-                                <p className="text-sm text-textMuted mt-1 whitespace-pre-wrap">{detailData.registro.Descripcion}</p>
-                            </div>
-                        )}
-
-                        {/* Galería de fotos con lightbox */}
-                        {detailData.adjuntos.length > 0 && (
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold mb-3 block">
-                                    Fotografías ({detailData.adjuntos.length})
-                                </span>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                    {detailData.adjuntos.map(adj => (
-                                        <button key={adj.Id} onClick={() => loadAdjuntoUrl(adj.Id)}
-                                            className="group relative aspect-square bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
-                                            {adjuntoUrls[adj.Id] ? (
-                                                <img src={adjuntoUrls[adj.Id]} alt={adj.FileName}
-                                                    className="w-full h-full object-cover" />
-                                            ) : (
-                                                <div className="flex flex-col items-center justify-center h-full p-3">
-                                                    <Image className="w-8 h-8 text-textDim group-hover:text-primary transition-colors mb-2" />
-                                                    <span className="text-[11px] text-textDim text-center truncate w-full">{adj.FileName}</span>
-                                                </div>
-                                            )}
-                                            <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                                <Eye className="w-6 h-6 text-primary" />
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        <div className="mt-6">
+                        <div className="px-6 py-4 border-t border-white/5 flex-shrink-0">
                             <button onClick={() => setDetailData(null)}
                                 className="w-full px-4 py-2.5 bg-white/5 hover:bg-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
                                 Cerrar

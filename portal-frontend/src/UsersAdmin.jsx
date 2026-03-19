@@ -60,9 +60,9 @@ const UserForm = ({ user: editingUser, roles, onSave, onCancel }) => {
     const isAdmin = parseInt(roleId) === 1;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-            <div className="glass-card border border-white/10 rounded-[20px] w-full max-w-lg shadow-2xl">
-                <div className="px-6 py-4 border-b border-white/5 flex justify-between items-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+            <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-lg h-[100dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl">
+                <div className="px-6 py-4 border-b border-white/5 flex justify-between items-center flex-shrink-0">
                     <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center">
                             <UserPlus className="w-5 h-5 text-primary" />
@@ -77,7 +77,7 @@ const UserForm = ({ user: editingUser, roles, onSave, onCancel }) => {
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                <form id="user-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
                     {error && (
                         <div className="p-3 bg-slaDanger/10 text-red-400 rounded-xl text-sm border border-slaDanger/20">{error}</div>
                     )}
@@ -141,24 +141,25 @@ const UserForm = ({ user: editingUser, roles, onSave, onCancel }) => {
                             </div>
                         )}
                     </div>
-
-                    <div className="flex justify-end gap-3 pt-2">
-                        <button type="button" onClick={onCancel} className="px-5 py-2.5 text-sm font-medium text-textMuted hover:bg-white/5 hover:text-white rounded-xl transition-colors">
-                            Cancelar
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="px-6 py-2.5 bg-gradient-to-r from-primary to-primary-dark text-white font-semibold rounded-xl transition-all flex items-center gap-2 disabled:opacity-60 hover:shadow-glow-blue text-sm"
-                        >
-                            {loading ? (
-                                <><div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div> Guardando...</>
-                            ) : (
-                                <><Save className="w-4 h-4" /> {isNew ? 'Crear Usuario' : 'Guardar Cambios'}</>
-                            )}
-                        </button>
-                    </div>
                 </form>
+
+                <div className="flex justify-end gap-3 px-6 py-4 border-t border-white/5 flex-shrink-0">
+                    <button type="button" onClick={onCancel} className="px-5 py-2.5 text-sm font-medium text-textMuted hover:bg-white/5 hover:text-white rounded-xl transition-colors">
+                        Cancelar
+                    </button>
+                    <button
+                        type="submit"
+                        form="user-form"
+                        disabled={loading}
+                        className="px-6 py-2.5 bg-gradient-to-r from-primary to-primary-dark text-white font-semibold rounded-xl transition-all flex items-center gap-2 disabled:opacity-60 hover:shadow-glow-blue text-sm"
+                    >
+                        {loading ? (
+                            <><div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div> Guardando...</>
+                        ) : (
+                            <><Save className="w-4 h-4" /> {isNew ? 'Crear Usuario' : 'Guardar Cambios'}</>
+                        )}
+                    </button>
+                </div>
             </div>
         </div>
     );
@@ -219,7 +220,7 @@ const UsersAdmin = () => {
                     onClick={() => { setEditingUser(null); setShowForm(true); }}
                     className="bg-gradient-to-r from-primary to-primary-dark text-white pl-3 pr-4 py-2.5 rounded-xl text-sm font-semibold hover:shadow-glow-blue transition-all flex items-center gap-2"
                 >
-                    <UserPlus className="w-4 h-4" /> Nuevo Usuario
+                    <UserPlus className="w-4 h-4" /> <span className="hidden sm:inline">Nuevo Usuario</span><span className="sm:hidden">Nuevo</span>
                 </button>
             </div>
 
@@ -232,97 +233,151 @@ const UsersAdmin = () => {
                         </div>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left">
-                            <thead>
-                                <tr className="border-b border-white/5">
-                                    <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Usuario</th>
-                                    <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Rol</th>
-                                    <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Modulos</th>
-                                    <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Estado</th>
-                                    <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-white/[0.03]">
-                                {users.map(u => (
-                                    <tr key={u.Id} className="hover:bg-white/[0.02] transition-colors">
-                                        <td className="px-5 py-4">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/20 to-secondary/10 border border-white/10 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-                                                    {u.Name.charAt(0)}
-                                                </div>
-                                                <div>
-                                                    <p className="text-sm font-semibold text-white">{u.Name}</p>
-                                                    <p className="text-xs text-textDim">{u.Email}</p>
-                                                </div>
+                    <>
+                        {/* Mobile card view */}
+                        <div className="sm:hidden divide-y divide-white/[0.04]">
+                            {users.length === 0 ? (
+                                <div className="px-5 py-12 text-center text-textMuted text-sm">No hay usuarios registrados.</div>
+                            ) : users.map(u => (
+                                <div key={u.Id} className="px-4 py-3.5">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-secondary/10 border border-white/10 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                                            {u.Name.charAt(0)}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2 mb-0.5">
+                                                <p className="text-sm font-semibold text-white truncate">{u.Name}</p>
+                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border flex-shrink-0 ${
+                                                    u.IsActive
+                                                        ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20'
+                                                        : 'bg-slaDanger/10 text-red-400 border-slaDanger/20'
+                                                }`}>
+                                                    {u.IsActive ? 'Activo' : 'Inactivo'}
+                                                </span>
                                             </div>
-                                        </td>
-                                        <td className="px-5 py-4">
-                                            <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                                            <p className="text-xs text-textDim truncate">{u.Email}</p>
+                                            <span className="inline-block mt-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-primary/10 text-primary border border-primary/20">
                                                 {u.RoleName}
                                             </span>
-                                        </td>
-                                        <td className="px-5 py-4">
-                                            {u.RoleId === 1 ? (
-                                                <span className="text-xs text-primary font-medium flex items-center gap-1">
-                                                    <Shield className="w-3 h-3" /> Todos
-                                                </span>
-                                            ) : (
-                                                <div className="flex flex-wrap gap-1">
-                                                    {getModuleLabels(u.Modules).map(label => (
-                                                        <span key={label} className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-white/5 text-textMuted border border-white/10">
-                                                            {label}
-                                                        </span>
-                                                    ))}
-                                                    {(!u.Modules || u.Modules === '') && (
-                                                        <span className="text-xs text-textDim italic">Sin modulos</span>
-                                                    )}
+                                        </div>
+                                        <div className="flex items-center gap-1 flex-shrink-0">
+                                            <button
+                                                onClick={() => { setEditingUser(u); setShowForm(true); }}
+                                                className="p-2.5 text-textDim hover:bg-primary/10 hover:text-primary rounded-xl transition-colors"
+                                                title="Editar"
+                                            >
+                                                <Pencil className="w-5 h-5" />
+                                            </button>
+                                            <button
+                                                onClick={() => handleToggle(u.Id)}
+                                                className={`p-2.5 rounded-xl transition-colors ${
+                                                    u.IsActive
+                                                        ? 'text-textDim hover:bg-slaDanger/10 hover:text-red-400'
+                                                        : 'text-textDim hover:bg-slaSafe/10 hover:text-slaSafe'
+                                                }`}
+                                                title={u.IsActive ? 'Desactivar' : 'Activar'}
+                                            >
+                                                <Power className="w-5 h-5" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Desktop table view */}
+                        <div className="hidden sm:block overflow-x-auto">
+                            <table className="w-full text-left">
+                                <thead>
+                                    <tr className="border-b border-white/5">
+                                        <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Usuario</th>
+                                        <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Rol</th>
+                                        <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Modulos</th>
+                                        <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Estado</th>
+                                        <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/[0.03]">
+                                    {users.map(u => (
+                                        <tr key={u.Id} className="hover:bg-white/[0.02] transition-colors">
+                                            <td className="px-5 py-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary/20 to-secondary/10 border border-white/10 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                                                        {u.Name.charAt(0)}
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-white">{u.Name}</p>
+                                                        <p className="text-xs text-textDim">{u.Email}</p>
+                                                    </div>
                                                 </div>
-                                            )}
-                                        </td>
-                                        <td className="px-5 py-4">
-                                            <span className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${
-                                                u.IsActive
-                                                    ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20'
-                                                    : 'bg-slaDanger/10 text-red-400 border-slaDanger/20'
-                                            }`}>
-                                                {u.IsActive ? 'Activo' : 'Inactivo'}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-4">
-                                            <div className="flex items-center gap-2">
-                                                <button
-                                                    onClick={() => { setEditingUser(u); setShowForm(true); }}
-                                                    className="p-2 text-textDim hover:bg-primary/10 hover:text-primary rounded-xl transition-colors"
-                                                    title="Editar"
-                                                >
-                                                    <Pencil className="w-4 h-4" />
-                                                </button>
-                                                <button
-                                                    onClick={() => handleToggle(u.Id)}
-                                                    className={`p-2 rounded-xl transition-colors ${
-                                                        u.IsActive
-                                                            ? 'text-textDim hover:bg-slaDanger/10 hover:text-red-400'
-                                                            : 'text-textDim hover:bg-slaSafe/10 hover:text-slaSafe'
-                                                    }`}
-                                                    title={u.IsActive ? 'Desactivar' : 'Activar'}
-                                                >
-                                                    <Power className="w-4 h-4" />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                                {users.length === 0 && (
-                                    <tr>
-                                        <td colSpan="5" className="px-5 py-12 text-center text-textMuted text-sm">
-                                            No hay usuarios registrados.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                            </td>
+                                            <td className="px-5 py-4">
+                                                <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                                                    {u.RoleName}
+                                                </span>
+                                            </td>
+                                            <td className="px-5 py-4">
+                                                {u.RoleId === 1 ? (
+                                                    <span className="text-xs text-primary font-medium flex items-center gap-1">
+                                                        <Shield className="w-3 h-3" /> Todos
+                                                    </span>
+                                                ) : (
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {getModuleLabels(u.Modules).map(label => (
+                                                            <span key={label} className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-white/5 text-textMuted border border-white/10">
+                                                                {label}
+                                                            </span>
+                                                        ))}
+                                                        {(!u.Modules || u.Modules === '') && (
+                                                            <span className="text-xs text-textDim italic">Sin modulos</span>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </td>
+                                            <td className="px-5 py-4">
+                                                <span className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${
+                                                    u.IsActive
+                                                        ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20'
+                                                        : 'bg-slaDanger/10 text-red-400 border-slaDanger/20'
+                                                }`}>
+                                                    {u.IsActive ? 'Activo' : 'Inactivo'}
+                                                </span>
+                                            </td>
+                                            <td className="px-5 py-4">
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        onClick={() => { setEditingUser(u); setShowForm(true); }}
+                                                        className="p-2 text-textDim hover:bg-primary/10 hover:text-primary rounded-xl transition-colors"
+                                                        title="Editar"
+                                                    >
+                                                        <Pencil className="w-4 h-4" />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleToggle(u.Id)}
+                                                        className={`p-2 rounded-xl transition-colors ${
+                                                            u.IsActive
+                                                                ? 'text-textDim hover:bg-slaDanger/10 hover:text-red-400'
+                                                                : 'text-textDim hover:bg-slaSafe/10 hover:text-slaSafe'
+                                                        }`}
+                                                        title={u.IsActive ? 'Desactivar' : 'Activar'}
+                                                    >
+                                                        <Power className="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {users.length === 0 && (
+                                        <tr>
+                                            <td colSpan="5" className="px-5 py-12 text-center text-textMuted text-sm">
+                                                No hay usuarios registrados.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 )}
             </div>
 
