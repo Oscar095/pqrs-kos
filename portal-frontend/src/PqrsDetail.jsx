@@ -259,8 +259,6 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                     {[
                                         { label: 'Razon Social', val: ticket.Cliente_Nombre },
                                         { label: 'Numero de Factura', val: ticket.NumeroFactura },
-                                        { label: 'Documento / NIT', val: ticket.Cliente_Documento },
-                                        { label: 'Orden de Compra', val: ticket.OrdenCompra },
                                     ].map(({ label, val }) => (
                                         <div key={label}>
                                             <dt className="text-textDim text-xs">{label}</dt>
@@ -279,7 +277,6 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 <dl className="space-y-3 text-sm">
                                     {[
                                         { label: 'Area que Detecta', val: ticket.AreaDetecta },
-                                        { label: 'Lote', val: ticket.LoteProduccion },
                                     ].map(({ label, val }) => (
                                         <div key={label}>
                                             <dt className="text-textDim text-xs">{label}</dt>

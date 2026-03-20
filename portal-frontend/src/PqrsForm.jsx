@@ -15,15 +15,13 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     // Externa fields
     const [razonesSociales, setRazonesSociales] = useState([]);
     const [clienteNombre, setClienteNombre] = useState('');
-    const [clienteDocumento, setClienteDocumento] = useState('');
-    const [ordenCompra, setOrdenCompra] = useState('');
     const [facturas, setFacturas] = useState([]);
     const [numeroFactura, setNumeroFactura] = useState('');
     const [loadingRazones, setLoadingRazones] = useState(false);
     const [loadingFacturas, setLoadingFacturas] = useState(false);
 
     // Interna fields
-    const [loteProduccion, setLoteProduccion] = useState('');
+    const [areas, setAreas] = useState([]);
     const [areaDetecta, setAreaDetecta] = useState('');
     const [ordenProduccion, setOrdenProduccion] = useState('');
     const [opData, setOpData] = useState(null);
@@ -61,12 +59,20 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         }
     }, [tipo]);
 
+    // Load areas when tipo is Interna
+    useEffect(() => {
+        if (tipo === 'Interna') {
+            axios.get(`${API}/configuracion/areas`, { headers: authHeaders })
+                .then(res => setAreas(res.data.filter(a => a.IsActive)))
+                .catch(() => setAreas([]));
+        }
+    }, [tipo]);
+
     // Load facturas when razon social changes
     useEffect(() => {
         if (tipo === 'Externa' && clienteNombre) {
             setLoadingFacturas(true);
             setNumeroFactura('');
-            setClienteDocumento('');
             setFacturas([]);
             axios.get(`${API}/siesa/facturas`, {
                 headers: authHeaders,
@@ -93,13 +99,11 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         const idx = e.target.value;
         if (idx === '') {
             setNumeroFactura('');
-            setClienteDocumento('');
             return;
         }
         const factura = facturas[parseInt(idx)];
         if (factura) {
             setNumeroFactura(factura['No Documento'] || '');
-            setClienteDocumento(factura['Documento'] || '');
         }
     };
 
@@ -149,11 +153,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         formData.append('TipoSolicitudId', tipoSolicitudId);
         if (tipo === 'Externa') {
             formData.append('Cliente_Nombre', clienteNombre);
-            formData.append('Cliente_Documento', clienteDocumento);
-            formData.append('OrdenCompra', ordenCompra);
             formData.append('NumeroFactura', numeroFactura);
         } else {
-            formData.append('LoteProduccion', loteProduccion);
             formData.append('AreaDetecta', areaDetecta);
             formData.append('OrdenProduccion', ordenProduccion);
         }
@@ -357,32 +358,26 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                         )}
                                     </div>
 
-                                    {/* Campos auto-llenados */}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Documento / NIT</label>
-                                            <input type="text" value={clienteDocumento} onChange={(e) => setClienteDocumento(e.target.value)} className={inputCls} />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">N Orden de Compra (Opcional)</label>
-                                            <input type="text" value={ordenCompra} onChange={(e) => setOrdenCompra(e.target.value)} className={inputCls} />
-                                        </div>
-                                    </div>
                                 </div>
                             ) : (
                                 <div className="space-y-4">
                                     <h3 className="text-xs font-bold text-textMuted uppercase tracking-widest flex items-center gap-2">
                                         <Factory className="w-3.5 h-3.5 text-primary" /> Informacion de Produccion
                                     </h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Lote de Produccion <span className="text-red-400">*</span></label>
-                                            <input type="text" required value={loteProduccion} onChange={(e) => setLoteProduccion(e.target.value)} placeholder="Ej. L-2053A" className={inputCls} />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Area que Detecta <span className="text-red-400">*</span></label>
-                                            <input type="text" required value={areaDetecta} onChange={(e) => setAreaDetecta(e.target.value)} placeholder="Ej. Bodega, Impresion, Empaque" className={inputCls} />
-                                        </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Area que Detecta <span className="text-red-400">*</span></label>
+                                        <select
+                                            required
+                                            value={areaDetecta}
+                                            onChange={e => setAreaDetecta(e.target.value)}
+                                            className={`${inputCls} ${!areaDetecta ? 'text-textDim' : ''}`}
+                                            style={{ background: '#0f1923' }}
+                                        >
+                                            <option value="" disabled style={{ background: '#0f1923' }}>— Seleccionar area —</option>
+                                            {areas.map(a => (
+                                                <option key={a.Id} value={a.Nombre} style={{ background: '#0f1923' }}>{a.Nombre}</option>
+                                            ))}
+                                        </select>
                                     </div>
 
                                     {/* Orden de Produccion */}

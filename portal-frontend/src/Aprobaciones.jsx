@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, ShieldCheck } from 'lucide-react';
+import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, ShieldCheck, Camera } from 'lucide-react';
 
 const API = '/api';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -24,9 +24,23 @@ const Aprobaciones = () => {
     const [fotoPreviews, setFotoPreviews] = useState([]);
     const [adjuntoUrls, setAdjuntoUrls] = useState({});
     const [lightboxUrl, setLightboxUrl] = useState(null);
+    const [thumbnailUrls, setThumbnailUrls] = useState({});
+    const loadingThumbnailsRef = useRef(new Set());
+
+    const loadThumbnail = async (adjuntoId) => {
+        if (!adjuntoId || thumbnailUrls[adjuntoId] || loadingThumbnailsRef.current.has(adjuntoId)) return;
+        loadingThumbnailsRef.current.add(adjuntoId);
+        try {
+            const res = await axios.get(`${API}/aprobaciones/adjuntos/${adjuntoId}/url`, { headers: authHeaders() });
+            setThumbnailUrls(prev => ({ ...prev, [adjuntoId]: res.data.url }));
+        } catch (e) { /* silenciar */ }
+        finally { loadingThumbnailsRef.current.delete(adjuntoId); }
+    };
 
     const loadAprobaciones = async () => {
         setLoading(true);
+        setThumbnailUrls({});
+        loadingThumbnailsRef.current.clear();
         try {
             const params = new URLSearchParams();
             if (search) params.append('search', search);
@@ -51,6 +65,9 @@ const Aprobaciones = () => {
 
     useEffect(() => { loadCatalogs(); }, []);
     useEffect(() => { loadAprobaciones(); }, [search, filterTipo]);
+    useEffect(() => {
+        aprobaciones.forEach(a => { if (a.PrimerAdjuntoId) loadThumbnail(a.PrimerAdjuntoId); });
+    }, [aprobaciones]);
 
     const openCreate = () => {
         setEditingId(null);
@@ -164,97 +181,65 @@ const Aprobaciones = () => {
                 </button>
             </div>
 
-            {/* Table + Cards */}
-            <div className="glass-card border border-white/10 rounded-2xl overflow-hidden">
-                {/* Mobile card view */}
-                <div className="sm:hidden divide-y divide-white/[0.04]">
-                    {loading ? (
-                        <div className="px-5 py-12 text-center">
-                            <div className="flex items-center justify-center gap-3">
-                                <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
-                                <span className="text-textMuted text-sm">Cargando...</span>
-                            </div>
-                        </div>
-                    ) : aprobaciones.length === 0 ? (
-                        <div className="px-5 py-12 text-center text-textMuted text-sm">No hay aprobaciones registradas.</div>
-                    ) : aprobaciones.map(a => (
-                        <div key={a.Id} onClick={() => openDetail(a.Id)}
-                            className="px-4 py-3.5 cursor-pointer hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-white truncate">{a.TipoDefectoNombre || 'Sin tipo'}</p>
-                                    <p className="text-xs text-textDim mt-0.5">
-                                        {a.AprobadoPorNombre} · {a.FechaAprobacion ? new Date(a.FechaAprobacion).toLocaleDateString() : '—'}
-                                    </p>
-                                </div>
-                                <div className="flex items-center gap-2 flex-shrink-0">
-                                    <span className="flex items-center gap-1 text-xs text-textDim">
-                                        <Image className="w-3.5 h-3.5" /> {a.NumFotos}
-                                    </span>
-                                    <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                                        <button onClick={() => openEdit(a)}
-                                            className="p-2.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
-                                            <Pencil className="w-5 h-5" />
-                                        </button>
-                                        <button onClick={() => handleDelete(a)}
-                                            className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
-                                            <Trash2 className="w-5 h-5" />
-                                        </button>
-                                    </div>
-                                </div>
+            {/* Gallery Grid */}
+            {loading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                        <div key={i} className="glass-card border border-white/10 rounded-2xl overflow-hidden">
+                            <div className="aspect-[4/3] bg-white/5 animate-pulse" />
+                            <div className="p-3 space-y-2">
+                                <div className="h-4 bg-white/5 rounded-lg animate-pulse w-3/4" />
+                                <div className="h-3 bg-white/5 rounded-lg animate-pulse w-1/2" />
                             </div>
                         </div>
                     ))}
                 </div>
-
-                {/* Desktop table view */}
-                <div className="hidden sm:block overflow-x-auto">
-                    <table className="w-full text-left">
-                        <thead>
-                            <tr className="border-b border-white/5">
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Tipo Defecto</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Aprobado Por</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Fecha</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Creado Por</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Fotos</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest text-right">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.03]">
-                            {loading ? (
-                                <tr>
-                                    <td colSpan="6" className="px-5 py-12 text-center">
-                                        <div className="flex items-center justify-center gap-3">
-                                            <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
-                                            <span className="text-textMuted text-sm">Cargando...</span>
+            ) : aprobaciones.length === 0 ? (
+                <div className="glass-card border border-white/10 rounded-2xl px-5 py-12 text-center text-textMuted text-sm">
+                    No hay aprobaciones registradas.
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {aprobaciones.map(a => {
+                        const thumbUrl = a.PrimerAdjuntoId ? thumbnailUrls[a.PrimerAdjuntoId] : null;
+                        const thumbLoading = a.PrimerAdjuntoId && !thumbUrl;
+                        return (
+                            <div key={a.Id} onClick={() => openDetail(a.Id)}
+                                className="group glass-card border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-primary/20 hover:shadow-glow-blue transition-all">
+                                {/* Image area */}
+                                <div className="relative aspect-[4/3] bg-white/5 overflow-hidden">
+                                    {thumbUrl ? (
+                                        <img src={thumbUrl} alt={a.TipoDefectoNombre || 'Aprobacion'}
+                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                                    ) : thumbLoading ? (
+                                        <div className="flex items-center justify-center h-full">
+                                            <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
                                         </div>
-                                    </td>
-                                </tr>
-                            ) : aprobaciones.length === 0 ? (
-                                <tr>
-                                    <td colSpan="6" className="px-5 py-12 text-center text-textMuted text-sm">
-                                        No hay aprobaciones registradas.
-                                    </td>
-                                </tr>
-                            ) : aprobaciones.map(a => (
-                                <tr key={a.Id} className="hover:bg-white/[0.03] transition-colors">
-                                    <td className="px-5 py-3 text-sm text-textMuted">{a.TipoDefectoNombre || '—'}</td>
-                                    <td className="px-5 py-3 text-sm text-textMuted font-medium">{a.AprobadoPorNombre}</td>
-                                    <td className="px-5 py-3 text-sm text-textDim">
-                                        {a.FechaAprobacion ? new Date(a.FechaAprobacion).toLocaleDateString() : '—'}
-                                    </td>
-                                    <td className="px-5 py-3 text-sm text-textDim">{a.CreatedByNombre}</td>
-                                    <td className="px-5 py-3">
-                                        <span className="flex items-center gap-1 text-sm text-textDim">
-                                            <Image className="w-3.5 h-3.5" /> {a.NumFotos}
-                                        </span>
-                                    </td>
-                                    <td className="px-5 py-3 text-right">
-                                        <div className="flex items-center justify-end gap-2">
-                                            <button onClick={() => openDetail(a.Id)}
-                                                className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Ver detalle">
-                                                <Eye className="w-3.5 h-3.5" />
-                                            </button>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center h-full text-textDim/40">
+                                            <Image className="w-10 h-10 mb-1" />
+                                            <span className="text-xs">Sin fotos</span>
+                                        </div>
+                                    )}
+                                    {/* Hover overlay */}
+                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                                        <Eye className="w-8 h-8 text-white/80" />
+                                    </div>
+                                    {/* Photo count badge */}
+                                    {a.NumFotos > 0 && (
+                                        <div className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-black/60 backdrop-blur-sm rounded-lg text-xs text-white font-medium">
+                                            <Camera className="w-3 h-3" /> {a.NumFotos}
+                                        </div>
+                                    )}
+                                </div>
+                                {/* Info area */}
+                                <div className="p-3">
+                                    <p className="text-sm font-semibold text-white truncate">{a.TipoDefectoNombre || 'Sin tipo'}</p>
+                                    <div className="flex items-center justify-between mt-1">
+                                        <p className="text-xs text-textDim truncate">
+                                            {a.AprobadoPorNombre} · {a.FechaAprobacion ? new Date(a.FechaAprobacion).toLocaleDateString() : '—'}
+                                        </p>
+                                        <div className="flex items-center gap-0.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
                                             <button onClick={() => openEdit(a)}
                                                 className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
                                                 <Pencil className="w-3.5 h-3.5" />
@@ -264,13 +249,13 @@ const Aprobaciones = () => {
                                                 <Trash2 className="w-3.5 h-3.5" />
                                             </button>
                                         </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
-            </div>
+            )}
 
             {/* Modal Crear/Editar */}
             {showModal && (
