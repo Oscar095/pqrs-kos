@@ -22,6 +22,8 @@ const Aprobaciones = () => {
     });
     const [fotos, setFotos] = useState([]);
     const [fotoPreviews, setFotoPreviews] = useState([]);
+    const [adjuntoUrls, setAdjuntoUrls] = useState({});
+    const [lightboxUrl, setLightboxUrl] = useState(null);
 
     const loadAprobaciones = async () => {
         setLoading(true);
@@ -114,13 +116,22 @@ const Aprobaciones = () => {
         try {
             const res = await axios.get(`${API}/aprobaciones/${id}`, { headers: authHeaders() });
             setDetailData(res.data);
+            setAdjuntoUrls({});
+            res.data.adjuntos.forEach(async (adj) => {
+                try {
+                    const urlRes = await axios.get(`${API}/aprobaciones/adjuntos/${adj.Id}/url`, { headers: authHeaders() });
+                    setAdjuntoUrls(prev => ({ ...prev, [adj.Id]: urlRes.data.url }));
+                } catch (e) { /* silenciar errores individuales */ }
+            });
         } catch (e) { alert('Error al cargar detalle'); }
     };
 
-    const getAdjuntoUrl = async (adjId) => {
+    const loadAdjuntoUrl = async (adjId) => {
+        if (adjuntoUrls[adjId]) { setLightboxUrl(adjuntoUrls[adjId]); return; }
         try {
             const res = await axios.get(`${API}/aprobaciones/adjuntos/${adjId}/url`, { headers: authHeaders() });
-            window.open(res.data.url, '_blank');
+            setAdjuntoUrls(prev => ({ ...prev, [adjId]: res.data.url }));
+            setLightboxUrl(res.data.url);
         } catch (e) { alert('Error al obtener imagen'); }
     };
 
@@ -389,7 +400,7 @@ const Aprobaciones = () => {
                                 </div>
                             )}
 
-                            {/* Galería de fotos */}
+                            {/* Galería de fotos con lightbox */}
                             {detailData.adjuntos.length > 0 && (
                                 <div>
                                     <span className="text-[11px] text-textDim uppercase tracking-widest font-bold mb-3 block">
@@ -397,12 +408,17 @@ const Aprobaciones = () => {
                                     </span>
                                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                         {detailData.adjuntos.map(adj => (
-                                            <button key={adj.Id} onClick={() => getAdjuntoUrl(adj.Id)}
+                                            <button key={adj.Id} onClick={() => loadAdjuntoUrl(adj.Id)}
                                                 className="group relative aspect-square bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
-                                                <div className="flex flex-col items-center justify-center h-full p-3">
-                                                    <Image className="w-8 h-8 text-textDim group-hover:text-primary transition-colors mb-2" />
-                                                    <span className="text-[11px] text-textDim text-center truncate w-full">{adj.FileName}</span>
-                                                </div>
+                                                {adjuntoUrls[adj.Id] ? (
+                                                    <img src={adjuntoUrls[adj.Id]} alt={adj.FileName}
+                                                        className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <div className="flex flex-col items-center justify-center h-full p-3">
+                                                        <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin mb-2"></div>
+                                                        <span className="text-[11px] text-textDim text-center truncate w-full">{adj.FileName}</span>
+                                                    </div>
+                                                )}
                                                 <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                                     <Eye className="w-6 h-6 text-primary" />
                                                 </div>
@@ -420,6 +436,18 @@ const Aprobaciones = () => {
                             </button>
                         </div>
                     </div>
+                </div>
+            )}
+            {/* Lightbox fullscreen */}
+            {lightboxUrl && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-sm p-4"
+                    onClick={() => setLightboxUrl(null)}>
+                    <button className="absolute top-4 right-4 p-2 text-white/60 hover:text-white bg-white/10 rounded-xl transition-colors"
+                        onClick={() => setLightboxUrl(null)}>
+                        <X className="w-6 h-6" />
+                    </button>
+                    <img src={lightboxUrl} alt="Aprobación" className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
+                        onClick={e => e.stopPropagation()} />
                 </div>
             )}
         </div>
