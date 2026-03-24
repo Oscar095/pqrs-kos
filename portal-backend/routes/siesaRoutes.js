@@ -4,7 +4,7 @@ import { CacheStore } from '../utils/cache.js';
 
 const router = express.Router();
 const SIESA_BASE = 'https://apisiesa.azurewebsites.net/facturas-pqrs';
-const OPS_BASE = process.env.SIESA_API_URL || 'http://localhost:8000';
+const OPS_BASE = 'https://apisiesa.azurewebsites.net';
 
 // Cache instances
 const razonesCache  = new CacheStore(10 * 60 * 1000); // 10 min
