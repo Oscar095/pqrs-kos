@@ -29,7 +29,7 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                     {/* Mobile card view */}
                     <div className="sm:hidden divide-y divide-white/[0.04]">
                         {rows.map(row => (
-                            <div key={row.Id} className={`px-4 py-3.5 ${!row.IsActive ? 'opacity-40' : ''}`}>
+                            <div key={row.Id} className="px-4 py-3.5">
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="flex-1 min-w-0">
                                         {columns.map(c => (
@@ -48,7 +48,7 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                                             <Pencil className="w-5 h-5" />
                                         </button>
                                         <button onClick={() => onDelete(row)}
-                                            className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title={row.IsActive ? 'Desactivar' : 'Ya inactivo'}>
+                                            className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
                                             <Trash2 className="w-5 h-5" />
                                         </button>
                                     </div>
@@ -69,7 +69,7 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                             </thead>
                             <tbody>
                                 {rows.map(row => (
-                                    <tr key={row.Id} className={`border-b border-white/5 hover:bg-white/3 transition-colors ${!row.IsActive ? 'opacity-40' : ''}`}>
+                                    <tr key={row.Id} className="border-b border-white/5 hover:bg-white/3 transition-colors">
                                         {columns.map(c => (
                                             <td key={c.key} className="px-5 py-3 text-textMuted">
                                                 {c.render ? c.render(row) : (row[c.key] ?? '—')}
@@ -82,7 +82,7 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                                                     <Pencil className="w-3.5 h-3.5" />
                                                 </button>
                                                 <button onClick={() => onDelete(row)}
-                                                    className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title={row.IsActive ? 'Desactivar' : 'Ya inactivo'}>
+                                                    className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
                                                     <Trash2 className="w-3.5 h-3.5" />
                                                 </button>
                                             </div>
@@ -182,9 +182,11 @@ const TiposSolicitud = () => {
     };
 
     const remove = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/tipos/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/tipos/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const fields = [
@@ -198,11 +200,6 @@ const TiposSolicitud = () => {
                 columns={[
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Descripcion', label: 'Descripción' },
-                    { key: 'IsActive', label: 'Estado', render: r => (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
-                            {r.IsActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                    )},
                 ]}
                 rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
             />
@@ -268,15 +265,19 @@ const Motivos = () => {
     };
 
     const removeMaestro = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/motivos-maestros/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/motivos-maestros/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const removeDetalle = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/motivos-detalle/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/motivos-detalle/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const maestroOpts = maestros.filter(m => m.IsActive).map(m => ({ value: m.Id, label: m.Nombre }));
@@ -303,7 +304,7 @@ const Motivos = () => {
                             const subs = detalles.filter(d => d.MotivoMaestroId === m.Id);
                             const open = expanded[m.Id];
                             return (
-                                <div key={m.Id} className={`border-b border-white/5 ${!m.IsActive ? 'opacity-40' : ''}`}>
+                                <div key={m.Id} className="border-b border-white/5">
                                     <div className="flex items-center px-4 sm:px-5 py-3 hover:bg-white/3 transition-colors">
                                         <button onClick={() => setExpanded(p => ({ ...p, [m.Id]: !p[m.Id] }))}
                                             className="mr-2 text-textDim hover:text-primary transition-colors">
@@ -336,7 +337,7 @@ const Motivos = () => {
                                             {subs.length === 0 ? (
                                                 <p className="text-xs text-textDim italic py-1">Sin detalles.</p>
                                             ) : subs.map(d => (
-                                                <div key={d.Id} className={`flex items-center justify-between py-1.5 ${!d.IsActive ? 'opacity-40' : ''}`}>
+                                                <div key={d.Id} className="flex items-center justify-between py-1.5">
                                                     <span className="text-sm text-textMuted">• {d.Nombre}</span>
                                                     <div className="flex items-center gap-1.5">
                                                         <button onClick={() => { setForm({ Nombre: d.Nombre, MotivoMaestroId: d.MotivoMaestroId }); setModal(d.Id); setModalType('detalle'); }}
@@ -413,9 +414,11 @@ const Areas = () => {
     };
 
     const remove = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/areas/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/areas/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     return (
@@ -424,11 +427,6 @@ const Areas = () => {
                 columns={[
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Descripcion', label: 'Descripción' },
-                    { key: 'IsActive', label: 'Estado', render: r => (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
-                            {r.IsActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                    )},
                 ]}
                 rows={rows} loading={loading}
                 onAdd={() => { setForm({ Nombre: '', Descripcion: '' }); setModal('add'); }}
@@ -484,9 +482,11 @@ const TiposDefecto = () => {
     };
 
     const remove = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/tipos-defecto/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/tipos-defecto/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const fields = [
@@ -500,11 +500,6 @@ const TiposDefecto = () => {
                 columns={[
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Descripcion', label: 'Descripción' },
-                    { key: 'IsActive', label: 'Estado', render: r => (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
-                            {r.IsActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                    )},
                 ]}
                 rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
             />
@@ -554,9 +549,11 @@ const Aprobadores = () => {
     };
 
     const remove = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/aprobadores/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/aprobadores/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const fields = [
@@ -570,11 +567,6 @@ const Aprobadores = () => {
                 columns={[
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Cargo', label: 'Cargo' },
-                    { key: 'IsActive', label: 'Estado', render: r => (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
-                            {r.IsActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                    )},
                 ]}
                 rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
             />

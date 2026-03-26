@@ -6,7 +6,7 @@ export const getTipos = async (req, res) => {
     try {
         const pool = await connectDB();
         const result = await pool.request().query(
-            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_TiposSolicitud ORDER BY Nombre`
+            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_TiposSolicitud WHERE IsActive=1 ORDER BY Nombre`
         );
         res.json(result.recordset);
     } catch (e) {
@@ -57,10 +57,11 @@ export const deleteTipo = async (req, res) => {
         const pool = await connectDB();
         await pool.request()
             .input('Id', sql.Int, id)
-            .query(`UPDATE PQRS_TiposSolicitud SET IsActive=0 WHERE Id=@Id`);
-        res.json({ message: 'Desactivado correctamente' });
+            .query(`DELETE FROM PQRS_TiposSolicitud WHERE Id=@Id`);
+        res.json({ message: 'Eliminado correctamente' });
     } catch (e) {
-        res.status(500).json({ message: 'Error al desactivar tipo de solicitud' });
+        if (e.number === 547) return res.status(409).json({ message: 'No se puede eliminar porque tiene registros asociados' });
+        res.status(500).json({ message: 'Error al eliminar tipo de solicitud' });
     }
 };
 
@@ -70,7 +71,7 @@ export const getMotivosMaestros = async (req, res) => {
     try {
         const pool = await connectDB();
         const result = await pool.request().query(`
-            SELECT Id, Nombre, IsActive FROM PQRS_MotivosMaestros ORDER BY Nombre
+            SELECT Id, Nombre, IsActive FROM PQRS_MotivosMaestros WHERE IsActive=1 ORDER BY Nombre
         `);
         res.json(result.recordset);
     } catch (e) {
@@ -120,10 +121,11 @@ export const deleteMotivoMaestro = async (req, res) => {
         const pool = await connectDB();
         await pool.request()
             .input('Id', sql.Int, id)
-            .query(`UPDATE PQRS_MotivosMaestros SET IsActive=0 WHERE Id=@Id`);
-        res.json({ message: 'Desactivado correctamente' });
+            .query(`DELETE FROM PQRS_MotivosMaestros WHERE Id=@Id`);
+        res.json({ message: 'Eliminado correctamente' });
     } catch (e) {
-        res.status(500).json({ message: 'Error al desactivar motivo maestro' });
+        if (e.number === 547) return res.status(409).json({ message: 'No se puede eliminar porque tiene motivos detalle asociados' });
+        res.status(500).json({ message: 'Error al eliminar motivo maestro' });
     }
 };
 
@@ -137,6 +139,7 @@ export const getMotivosDetalle = async (req, res) => {
                    m.Nombre AS MaestroNombre
             FROM PQRS_MotivosDetalle d
             INNER JOIN PQRS_MotivosMaestros m ON d.MotivoMaestroId = m.Id
+            WHERE d.IsActive=1
             ORDER BY m.Nombre, d.Nombre
         `);
         res.json(result.recordset);
@@ -187,10 +190,11 @@ export const deleteMotivoDetalle = async (req, res) => {
         const pool = await connectDB();
         await pool.request()
             .input('Id', sql.Int, id)
-            .query(`UPDATE PQRS_MotivosDetalle SET IsActive=0 WHERE Id=@Id`);
-        res.json({ message: 'Desactivado correctamente' });
+            .query(`DELETE FROM PQRS_MotivosDetalle WHERE Id=@Id`);
+        res.json({ message: 'Eliminado correctamente' });
     } catch (e) {
-        res.status(500).json({ message: 'Error al desactivar motivo detalle' });
+        if (e.number === 547) return res.status(409).json({ message: 'No se puede eliminar porque tiene registros asociados' });
+        res.status(500).json({ message: 'Error al eliminar motivo detalle' });
     }
 };
 
@@ -200,7 +204,7 @@ export const getTiposDefecto = async (req, res) => {
     try {
         const pool = await connectDB();
         const result = await pool.request().query(
-            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_TiposDefecto ORDER BY Nombre`
+            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_TiposDefecto WHERE IsActive=1 ORDER BY Nombre`
         );
         res.json(result.recordset);
     } catch (e) {
@@ -251,10 +255,11 @@ export const deleteTipoDefecto = async (req, res) => {
         const pool = await connectDB();
         await pool.request()
             .input('Id', sql.Int, id)
-            .query(`UPDATE PQRS_TiposDefecto SET IsActive=0 WHERE Id=@Id`);
-        res.json({ message: 'Desactivado correctamente' });
+            .query(`DELETE FROM PQRS_TiposDefecto WHERE Id=@Id`);
+        res.json({ message: 'Eliminado correctamente' });
     } catch (e) {
-        res.status(500).json({ message: 'Error al desactivar tipo de defecto' });
+        if (e.number === 547) return res.status(409).json({ message: 'No se puede eliminar porque tiene registros asociados' });
+        res.status(500).json({ message: 'Error al eliminar tipo de defecto' });
     }
 };
 
@@ -264,7 +269,7 @@ export const getAreas = async (req, res) => {
     try {
         const pool = await connectDB();
         const result = await pool.request().query(
-            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_Areas ORDER BY Nombre`
+            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_Areas WHERE IsActive=1 ORDER BY Nombre`
         );
         res.json(result.recordset);
     } catch (e) {
@@ -313,10 +318,11 @@ export const deleteArea = async (req, res) => {
         const pool = await connectDB();
         await pool.request()
             .input('Id', sql.Int, id)
-            .query(`UPDATE PQRS_Areas SET IsActive=0 WHERE Id=@Id`);
-        res.json({ message: 'Desactivado correctamente' });
+            .query(`DELETE FROM PQRS_Areas WHERE Id=@Id`);
+        res.json({ message: 'Eliminado correctamente' });
     } catch (e) {
-        res.status(500).json({ message: 'Error al desactivar área' });
+        if (e.number === 547) return res.status(409).json({ message: 'No se puede eliminar porque tiene registros asociados' });
+        res.status(500).json({ message: 'Error al eliminar área' });
     }
 };
 
@@ -326,7 +332,7 @@ export const getAprobadores = async (req, res) => {
     try {
         const pool = await connectDB();
         const result = await pool.request().query(
-            `SELECT Id, Nombre, Cargo, IsActive FROM PQRS_Aprobadores ORDER BY Nombre`
+            `SELECT Id, Nombre, Cargo, IsActive FROM PQRS_Aprobadores WHERE IsActive=1 ORDER BY Nombre`
         );
         res.json(result.recordset);
     } catch (e) {
@@ -377,9 +383,10 @@ export const deleteAprobador = async (req, res) => {
         const pool = await connectDB();
         await pool.request()
             .input('Id', sql.Int, id)
-            .query(`UPDATE PQRS_Aprobadores SET IsActive=0 WHERE Id=@Id`);
-        res.json({ message: 'Desactivado correctamente' });
+            .query(`DELETE FROM PQRS_Aprobadores WHERE Id=@Id`);
+        res.json({ message: 'Eliminado correctamente' });
     } catch (e) {
-        res.status(500).json({ message: 'Error al desactivar aprobador' });
+        if (e.number === 547) return res.status(409).json({ message: 'No se puede eliminar porque tiene registros asociados' });
+        res.status(500).json({ message: 'Error al eliminar aprobador' });
     }
 };

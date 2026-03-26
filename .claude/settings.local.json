@@ -12,7 +12,9 @@
       "Bash(grep:*)",
       "Bash(npx vite:*)",
       "Bash(npm install:*)",
-      "Bash(node -e \"const l = require\\(''lucide-react''\\); console.log\\(''MoreHorizontal:'', !!l.MoreHorizontal, ''SlidersHorizontal:'', !!l.SlidersHorizontal\\)\")"
+      "Bash(node -e \"const l = require\\(''lucide-react''\\); console.log\\(''MoreHorizontal:'', !!l.MoreHorizontal, ''SlidersHorizontal:'', !!l.SlidersHorizontal\\)\")",
+      "Bash(find /c/Users/oscaro/pqrs-kos/portal-frontend/src /c/Users/oscaro/pqrs-kos/portal-backend -type f \\\\\\(-name *.tsx -o -name *.ts -o -name *.jsx -o -name *.js \\\\\\))",
+      "Bash(xargs wc:*)"
     ]
   }
 }
