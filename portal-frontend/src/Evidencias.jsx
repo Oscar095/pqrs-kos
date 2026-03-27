@@ -300,48 +300,59 @@ const Evidencias = () => {
 
             {/* Table + Cards */}
             <div className="glass-card border border-white/10 rounded-2xl overflow-hidden">
-                {/* Mobile card view */}
-                <div className="sm:hidden divide-y divide-white/[0.04]">
+                {/* Mobile gallery view */}
+                <div className="sm:hidden p-3">
                     {loading ? (
-                        <div className="px-5 py-12 text-center">
-                            <div className="flex items-center justify-center gap-3">
-                                <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
-                                <span className="text-textMuted text-sm">Cargando...</span>
-                            </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            {Array.from({ length: 4 }).map((_, i) => (
+                                <div key={i} className="bg-white/5 rounded-xl overflow-hidden">
+                                    <div className="aspect-[4/3] bg-white/5 animate-pulse" />
+                                    <div className="p-2 space-y-1.5">
+                                        <div className="h-3 bg-white/5 rounded animate-pulse w-3/4" />
+                                        <div className="h-2.5 bg-white/5 rounded animate-pulse w-1/2" />
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     ) : evidencias.length === 0 ? (
                         <div className="px-5 py-12 text-center text-textMuted text-sm">No hay registros de evidencia.</div>
-                    ) : evidencias.map(r => (
-                        <div key={r.Id} onClick={() => openDetail(r.Id)}
-                            className="px-4 py-3.5 cursor-pointer hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-white truncate">{r.Titulo}</p>
-                                    <p className="text-xs text-textDim mt-0.5">
-                                        {r.AreaNombre || '—'} · {r.TipoDefectoNombre || '—'}
-                                    </p>
-                                    <p className="text-xs text-textDim mt-0.5">
-                                        {r.ResponsableNombre} · {r.FechaRegistro ? new Date(r.FechaRegistro).toLocaleDateString() : '—'}
-                                    </p>
-                                </div>
-                                <div className="flex items-center gap-2 flex-shrink-0">
-                                    <span className="flex items-center gap-1 text-xs text-textDim">
-                                        <Image className="w-3.5 h-3.5" /> {r.NumFotos}
-                                    </span>
-                                    <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                                        <button onClick={() => openEdit(r)}
-                                            className="p-2.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
-                                            <Pencil className="w-5 h-5" />
-                                        </button>
-                                        <button onClick={() => handleDelete(r)}
-                                            className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
-                                            <Trash2 className="w-5 h-5" />
-                                        </button>
+                    ) : (
+                        <div className="grid grid-cols-2 gap-3">
+                            {evidencias.map(r => (
+                                <div key={r.Id} onClick={() => openDetail(r.Id)}
+                                    className="group bg-white/[0.03] border border-white/10 rounded-xl overflow-hidden cursor-pointer hover:border-primary/20 transition-all">
+                                    <div className="relative aspect-[4/3] bg-white/5 overflow-hidden flex items-center justify-center">
+                                        <div className="flex flex-col items-center text-textDim/40">
+                                            <FileImage className="w-8 h-8 mb-0.5" />
+                                            <span className="text-[10px]">{r.NumFotos} foto{r.NumFotos !== 1 ? 's' : ''}</span>
+                                        </div>
+                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                            <Eye className="w-6 h-6 text-white/80" />
+                                        </div>
+                                    </div>
+                                    <div className="p-2">
+                                        <p className="text-xs font-semibold text-white truncate">{r.Titulo}</p>
+                                        <p className="text-[10px] text-textDim mt-0.5 truncate">{r.AreaNombre || '—'}</p>
+                                        <div className="flex items-center justify-between mt-1">
+                                            <p className="text-[10px] text-textDim">
+                                                {r.FechaRegistro ? new Date(r.FechaRegistro).toLocaleDateString() : '—'}
+                                            </p>
+                                            <div className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>
+                                                <button onClick={() => openEdit(r)}
+                                                    className="p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded transition-colors">
+                                                    <Pencil className="w-3 h-3" />
+                                                </button>
+                                                <button onClick={() => handleDelete(r)}
+                                                    className="p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded transition-colors">
+                                                    <Trash2 className="w-3 h-3" />
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
+                            ))}
                         </div>
-                    ))}
+                    )}
                 </div>
 
                 {/* Desktop table view */}

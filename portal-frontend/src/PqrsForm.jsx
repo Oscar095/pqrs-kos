@@ -26,6 +26,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [areaDetecta, setAreaDetecta] = useState('');
     const [ordenProduccion, setOrdenProduccion] = useState('');
     const [opData, setOpData] = useState(null);
+    const [opValidated, setOpValidated] = useState(false);
     const [loadingOp, setLoadingOp] = useState(false);
     const [opError, setOpError] = useState('');
     const [recentOps, setRecentOps] = useState([]);
@@ -126,13 +127,18 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         setLoadingOp(true);
         setOpData(null);
         setOpError('');
+        setOpValidated(false);
         try {
             const res = await axios.get(`${API}/siesa/ops`, {
                 headers: authHeaders,
                 params: { op: opValue }
             });
             setOpData(res.data);
-            if (!res.data?.Datos?.length) setOpError('No se encontraron registros para esa OP.');
+            if (res.data?.Datos?.length) {
+                setOpValidated(true);
+            } else {
+                setOpError('No se encontraron registros para esa OP.');
+            }
         } catch {
             setOpError('Error al consultar la OP. Verifique que el servicio este activo.');
         } finally {
@@ -156,6 +162,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (tipo === 'Interna' && !opValidated) {
+            setError('Debes buscar y validar una Orden de Produccion (OP) antes de crear el registro.');
+            return;
+        }
         setLoading(true);
         setError('');
 
@@ -389,19 +399,20 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
                                     {/* Orden de Produccion */}
                                     <div>
-                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Orden de Produccion (OP)</label>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Orden de Produccion (OP) <span className="text-red-400">*</span></label>
                                         <div className="flex gap-2">
                                             <input
                                                 type="text"
+                                                required
                                                 value={ordenProduccion}
-                                                onChange={(e) => { setOrdenProduccion(e.target.value); setOpData(null); setOpError(''); }}
+                                                onChange={(e) => { setOrdenProduccion(e.target.value); setOpData(null); setOpError(''); setOpValidated(false); }}
                                                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), buscarOP())}
                                                 placeholder="Ej. OP-00123"
-                                                className={`${inputCls} flex-1`}
+                                                className={`${inputCls} flex-1 ${opValidated ? 'border-slaSafe/50 bg-slaSafe/5' : ''}`}
                                             />
                                             <button
                                                 type="button"
-                                                onClick={buscarOP}
+                                                onClick={() => buscarOP()}
                                                 disabled={loadingOp || !ordenProduccion.trim()}
                                                 className="px-4 py-3 rounded-xl bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20 transition-colors disabled:opacity-40 flex items-center gap-2 text-sm font-medium flex-shrink-0"
                                             >
@@ -411,6 +422,14 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                 Buscar
                                             </button>
                                         </div>
+
+                                        {/* OP validated confirmation */}
+                                        {opValidated && (
+                                            <p className="mt-2 text-xs text-slaSafe flex items-center gap-1.5">
+                                                <span className="w-4 h-4 rounded-full bg-slaSafe/20 flex items-center justify-center text-[10px]">✓</span>
+                                                OP <strong>{ordenProduccion}</strong> validada correctamente
+                                            </p>
+                                        )}
 
                                         {/* Error OP */}
                                         {opError && (
