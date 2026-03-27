@@ -1,6 +1,6 @@
 import express from 'express';
 import multer from 'multer';
-import { createPqrs, getPqrsList, getPqrsById, updatePqrsStatus, updateMotivoDetalle, addComment, getAttachmentUrl } from '../controllers/pqrsController.js';
+import { createPqrs, getPqrsList, getPqrsById, updatePqrsStatus, updateMotivoDetalle, addComment, getAttachmentUrl, getAttachmentUrls } from '../controllers/pqrsController.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -28,8 +28,9 @@ const upload = multer({
 
 router.use(verifyToken);
 
-// Attachment URL (antes de /:id para evitar conflicto de rutas)
+// Attachment URLs (antes de /:id para evitar conflicto de rutas)
 router.get('/attachments/:id/url', getAttachmentUrl);
+router.post('/attachments/batch-urls', getAttachmentUrls);
 
 // Create PQRS con adjuntos opcionales
 router.post('/', requireRole([1, 2, 3, 5]), upload.array('attachments', 10), createPqrs);
