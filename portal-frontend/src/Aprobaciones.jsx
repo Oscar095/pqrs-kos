@@ -183,11 +183,11 @@ const Aprobaciones = () => {
 
             {/* Gallery Grid */}
             {loading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    {Array.from({ length: 6 }).map((_, i) => (
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
                         <div key={i} className="glass-card border border-white/10 rounded-2xl overflow-hidden">
                             <div className="aspect-[4/3] bg-white/5 animate-pulse" />
-                            <div className="p-3 space-y-2">
+                            <div className="p-2 sm:p-3 space-y-2">
                                 <div className="h-4 bg-white/5 rounded-lg animate-pulse w-3/4" />
                                 <div className="h-3 bg-white/5 rounded-lg animate-pulse w-1/2" />
                             </div>
@@ -199,7 +199,7 @@ const Aprobaciones = () => {
                     No hay aprobaciones registradas.
                 </div>
             ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                     {aprobaciones.map(a => {
                         const thumbUrl = a.PrimerAdjuntoId ? thumbnailUrls[a.PrimerAdjuntoId] : null;
                         const thumbLoading = a.PrimerAdjuntoId && !thumbUrl;
@@ -233,20 +233,21 @@ const Aprobaciones = () => {
                                     )}
                                 </div>
                                 {/* Info area */}
-                                <div className="p-3">
-                                    <p className="text-sm font-semibold text-white truncate">{a.TipoDefectoNombre || 'Sin tipo'}</p>
+                                <div className="p-2 sm:p-3">
+                                    <p className="text-xs sm:text-sm font-semibold text-white truncate">{a.TipoDefectoNombre || 'Sin tipo'}</p>
                                     <div className="flex items-center justify-between mt-1">
-                                        <p className="text-xs text-textDim truncate">
-                                            {a.AprobadoPorNombre} · {a.FechaAprobacion ? new Date(a.FechaAprobacion).toLocaleDateString() : '—'}
+                                        <p className="text-[10px] sm:text-xs text-textDim truncate">
+                                            <span className="hidden sm:inline">{a.AprobadoPorNombre} · </span>
+                                            {a.FechaAprobacion ? new Date(a.FechaAprobacion).toLocaleDateString() : '—'}
                                         </p>
                                         <div className="flex items-center gap-0.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
                                             <button onClick={() => openEdit(a)}
-                                                className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
-                                                <Pencil className="w-3.5 h-3.5" />
+                                                className="p-1 sm:p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
+                                                <Pencil className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                                             </button>
                                             <button onClick={() => handleDelete(a)}
-                                                className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
-                                                <Trash2 className="w-3.5 h-3.5" />
+                                                className="p-1 sm:p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                                <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                                             </button>
                                         </div>
                                     </div>
