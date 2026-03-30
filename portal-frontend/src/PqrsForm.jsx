@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { X, Send, Building2, Factory, Paperclip, FileText, Trash2, Loader2, Search } from 'lucide-react';
+import SearchableSelect from './components/SearchableSelect';
 
 const API = '/api';
 
@@ -15,20 +16,21 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     // Externa fields
     const [razonesSociales, setRazonesSociales] = useState([]);
     const [clienteNombre, setClienteNombre] = useState('');
-    const [clienteDocumento, setClienteDocumento] = useState('');
-    const [ordenCompra, setOrdenCompra] = useState('');
     const [facturas, setFacturas] = useState([]);
     const [numeroFactura, setNumeroFactura] = useState('');
     const [loadingRazones, setLoadingRazones] = useState(false);
     const [loadingFacturas, setLoadingFacturas] = useState(false);
 
     // Interna fields
-    const [loteProduccion, setLoteProduccion] = useState('');
+    const [areas, setAreas] = useState([]);
     const [areaDetecta, setAreaDetecta] = useState('');
     const [ordenProduccion, setOrdenProduccion] = useState('');
     const [opData, setOpData] = useState(null);
+    const [opValidated, setOpValidated] = useState(false);
     const [loadingOp, setLoadingOp] = useState(false);
     const [opError, setOpError] = useState('');
+    const [recentOps, setRecentOps] = useState([]);
+    const [loadingRecentOps, setLoadingRecentOps] = useState(false);
 
     const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -61,12 +63,29 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         }
     }, [tipo]);
 
+    // Load areas and recent OPs when tipo is Interna
+    useEffect(() => {
+        if (tipo === 'Interna') {
+            axios.get(`${API}/configuracion/areas`, { headers: authHeaders })
+                .then(res => setAreas(res.data.filter(a => a.IsActive)))
+                .catch(() => setAreas([]));
+
+            setLoadingRecentOps(true);
+            axios.get(`${API}/siesa/ops/recientes`, { headers: authHeaders })
+                .then(res => {
+                    const datos = Array.isArray(res.data) ? res.data : [];
+                    setRecentOps(datos);
+                })
+                .catch(() => setRecentOps([]))
+                .finally(() => setLoadingRecentOps(false));
+        }
+    }, [tipo]);
+
     // Load facturas when razon social changes
     useEffect(() => {
         if (tipo === 'Externa' && clienteNombre) {
             setLoadingFacturas(true);
             setNumeroFactura('');
-            setClienteDocumento('');
             setFacturas([]);
             axios.get(`${API}/siesa/facturas`, {
                 headers: authHeaders,
@@ -93,28 +112,33 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         const idx = e.target.value;
         if (idx === '') {
             setNumeroFactura('');
-            setClienteDocumento('');
             return;
         }
         const factura = facturas[parseInt(idx)];
         if (factura) {
             setNumeroFactura(factura['No Documento'] || '');
-            setClienteDocumento(factura['Documento'] || '');
         }
     };
 
-    const buscarOP = async () => {
-        if (!ordenProduccion.trim()) return;
+    const buscarOP = async (opOverride) => {
+        const opValue = (opOverride || ordenProduccion).trim();
+        if (!opValue) return;
+        if (opOverride) setOrdenProduccion(opValue);
         setLoadingOp(true);
         setOpData(null);
         setOpError('');
+        setOpValidated(false);
         try {
             const res = await axios.get(`${API}/siesa/ops`, {
                 headers: authHeaders,
-                params: { op: ordenProduccion.trim() }
+                params: { op: opValue }
             });
             setOpData(res.data);
-            if (!res.data?.Datos?.length) setOpError('No se encontraron registros para esa OP.');
+            if (res.data?.Datos?.length) {
+                setOpValidated(true);
+            } else {
+                setOpError('No se encontraron registros para esa OP.');
+            }
         } catch {
             setOpError('Error al consultar la OP. Verifique que el servicio este activo.');
         } finally {
@@ -138,6 +162,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (tipo === 'Interna' && !opValidated) {
+            setError('Debes buscar y validar una Orden de Produccion (OP) antes de crear el registro.');
+            return;
+        }
         setLoading(true);
         setError('');
 
@@ -149,11 +177,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         formData.append('TipoSolicitudId', tipoSolicitudId);
         if (tipo === 'Externa') {
             formData.append('Cliente_Nombre', clienteNombre);
-            formData.append('Cliente_Documento', clienteDocumento);
-            formData.append('OrdenCompra', ordenCompra);
             formData.append('NumeroFactura', numeroFactura);
         } else {
-            formData.append('LoteProduccion', loteProduccion);
             formData.append('AreaDetecta', areaDetecta);
             formData.append('OrdenProduccion', ordenProduccion);
         }
@@ -303,23 +328,16 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                     {/* Paso 1: Razon Social */}
                                     <div>
                                         <label className="block text-sm font-medium text-textMuted mb-1.5">Razon Social <span className="text-red-400">*</span></label>
-                                        <select
-                                            required
+                                        <SearchableSelect
+                                            options={razonesSociales}
                                             value={clienteNombre}
-                                            onChange={(e) => setClienteNombre(e.target.value)}
-                                            className={`${inputCls} ${!clienteNombre ? 'text-textDim' : ''}`}
-                                            style={{ background: '#0f1923' }}
+                                            onChange={(val) => setClienteNombre(val)}
+                                            placeholder="Buscar razon social..."
                                             disabled={loadingRazones}
-                                        >
-                                            <option value="" disabled style={{ background: '#0f1923' }}>
-                                                {loadingRazones ? 'Cargando razones sociales...' : '— Seleccionar razon social —'}
-                                            </option>
-                                            {razonesSociales.map((item, idx) => (
-                                                <option key={idx} value={typeof item === 'string' ? item : item.Cliente || item.razon_social || ''} style={{ background: '#0f1923' }}>
-                                                    {typeof item === 'string' ? item : item.Cliente || item.razon_social || ''}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            required
+                                            loading={loadingRazones}
+                                            loadingText="Cargando razones sociales..."
+                                        />
                                     </div>
 
                                     {/* Paso 2: Factura */}
@@ -357,49 +375,44 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                         )}
                                     </div>
 
-                                    {/* Campos auto-llenados */}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Documento / NIT</label>
-                                            <input type="text" value={clienteDocumento} onChange={(e) => setClienteDocumento(e.target.value)} className={inputCls} />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">N Orden de Compra (Opcional)</label>
-                                            <input type="text" value={ordenCompra} onChange={(e) => setOrdenCompra(e.target.value)} className={inputCls} />
-                                        </div>
-                                    </div>
                                 </div>
                             ) : (
                                 <div className="space-y-4">
                                     <h3 className="text-xs font-bold text-textMuted uppercase tracking-widest flex items-center gap-2">
                                         <Factory className="w-3.5 h-3.5 text-primary" /> Informacion de Produccion
                                     </h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Lote de Produccion <span className="text-red-400">*</span></label>
-                                            <input type="text" required value={loteProduccion} onChange={(e) => setLoteProduccion(e.target.value)} placeholder="Ej. L-2053A" className={inputCls} />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-textMuted mb-1.5">Area que Detecta <span className="text-red-400">*</span></label>
-                                            <input type="text" required value={areaDetecta} onChange={(e) => setAreaDetecta(e.target.value)} placeholder="Ej. Bodega, Impresion, Empaque" className={inputCls} />
-                                        </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Area que Detecta <span className="text-red-400">*</span></label>
+                                        <select
+                                            required
+                                            value={areaDetecta}
+                                            onChange={e => setAreaDetecta(e.target.value)}
+                                            className={`${inputCls} ${!areaDetecta ? 'text-textDim' : ''}`}
+                                            style={{ background: '#0f1923' }}
+                                        >
+                                            <option value="" disabled style={{ background: '#0f1923' }}>— Seleccionar area —</option>
+                                            {areas.map(a => (
+                                                <option key={a.Id} value={a.Nombre} style={{ background: '#0f1923' }}>{a.Nombre}</option>
+                                            ))}
+                                        </select>
                                     </div>
 
                                     {/* Orden de Produccion */}
                                     <div>
-                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Orden de Produccion (OP)</label>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Orden de Produccion (OP) <span className="text-red-400">*</span></label>
                                         <div className="flex gap-2">
                                             <input
                                                 type="text"
+                                                required
                                                 value={ordenProduccion}
-                                                onChange={(e) => { setOrdenProduccion(e.target.value); setOpData(null); setOpError(''); }}
+                                                onChange={(e) => { setOrdenProduccion(e.target.value); setOpData(null); setOpError(''); setOpValidated(false); }}
                                                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), buscarOP())}
                                                 placeholder="Ej. OP-00123"
-                                                className={`${inputCls} flex-1`}
+                                                className={`${inputCls} flex-1 ${opValidated ? 'border-slaSafe/50 bg-slaSafe/5' : ''}`}
                                             />
                                             <button
                                                 type="button"
-                                                onClick={buscarOP}
+                                                onClick={() => buscarOP()}
                                                 disabled={loadingOp || !ordenProduccion.trim()}
                                                 className="px-4 py-3 rounded-xl bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20 transition-colors disabled:opacity-40 flex items-center gap-2 text-sm font-medium flex-shrink-0"
                                             >
@@ -409,6 +422,14 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                 Buscar
                                             </button>
                                         </div>
+
+                                        {/* OP validated confirmation */}
+                                        {opValidated && (
+                                            <p className="mt-2 text-xs text-slaSafe flex items-center gap-1.5">
+                                                <span className="w-4 h-4 rounded-full bg-slaSafe/20 flex items-center justify-center text-[10px]">✓</span>
+                                                OP <strong>{ordenProduccion}</strong> validada correctamente
+                                            </p>
+                                        )}
 
                                         {/* Error OP */}
                                         {opError && (
@@ -434,6 +455,50 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                         </div>
                                                     ))}
                                                 </div>
+                                            </div>
+                                        )}
+
+                                        {/* Ultimas OPs buscadas */}
+                                        {!opData && (
+                                            <div className="mt-4">
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <span className="text-xs font-bold text-textMuted uppercase tracking-widest">
+                                                        Ultimas Ordenes Buscadas
+                                                    </span>
+                                                    {loadingRecentOps && (
+                                                        <Loader2 className="w-3.5 h-3.5 animate-spin text-textDim" />
+                                                    )}
+                                                </div>
+                                                {recentOps.length > 0 ? (
+                                                    <div className="rounded-xl border border-white/10 overflow-hidden max-h-56 overflow-y-auto">
+                                                        <table className="w-full text-xs">
+                                                            <thead className="bg-white/5 sticky top-0">
+                                                                <tr>
+                                                                    <th className="px-3 py-2 text-left text-textDim font-medium">OP</th>
+                                                                    <th className="px-3 py-2 text-left text-textDim font-medium">Registros</th>
+                                                                    <th className="px-3 py-2 text-left text-textDim font-medium">Fecha busqueda</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody className="divide-y divide-white/5">
+                                                                {recentOps.map((item, idx) => (
+                                                                    <tr
+                                                                        key={idx}
+                                                                        className="hover:bg-primary/5 cursor-pointer transition-colors"
+                                                                        onClick={() => buscarOP(item.op)}
+                                                                    >
+                                                                        <td className="px-3 py-2 text-primary font-medium">{item.op}</td>
+                                                                        <td className="px-3 py-2 text-white">{item.data?.total ?? '—'}</td>
+                                                                        <td className="px-3 py-2 text-textDim">
+                                                                            {item.timestamp ? new Date(item.timestamp).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                ) : !loadingRecentOps ? (
+                                                    <p className="text-textDim text-xs">No hay ordenes buscadas recientemente. Busca una OP para que aparezca aqui.</p>
+                                                ) : null}
                                             </div>
                                         )}
                                     </div>

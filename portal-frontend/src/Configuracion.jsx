@@ -9,7 +9,7 @@ const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('toke
 // ── Generic CRUD Table ────────────────────────────────────────────────────────
 const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, loading }) => (
     <div className="glass-card border border-white/10 rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-b border-white/5 flex items-center justify-between">
             <h3 className="font-bold text-white flex items-center gap-2">
                 <Icon className="w-4 h-4 text-primary" /> {title}
                 <span className="ml-2 px-2 py-0.5 rounded-full bg-white/5 text-textDim text-xs">{rows.length}</span>
@@ -19,45 +19,80 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                 <Plus className="w-3.5 h-3.5" /> Agregar
             </button>
         </div>
-        <div className="overflow-x-auto">
+        <div>
             {loading ? (
                 <div className="p-8 text-center text-textDim text-sm">Cargando...</div>
             ) : rows.length === 0 ? (
                 <div className="p-8 text-center text-textDim text-sm italic">Sin registros. Agrega el primero.</div>
             ) : (
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="border-b border-white/5">
-                            {columns.map(c => (
-                                <th key={c.key} className="px-5 py-3 text-left text-[11px] font-bold text-textDim uppercase tracking-widest">{c.label}</th>
-                            ))}
-                            <th className="px-5 py-3 text-right text-[11px] font-bold text-textDim uppercase tracking-widest">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
+                <>
+                    {/* Mobile card view */}
+                    <div className="sm:hidden divide-y divide-white/[0.04]">
                         {rows.map(row => (
-                            <tr key={row.Id} className={`border-b border-white/5 hover:bg-white/3 transition-colors ${!row.IsActive ? 'opacity-40' : ''}`}>
-                                {columns.map(c => (
-                                    <td key={c.key} className="px-5 py-3 text-textMuted">
-                                        {c.render ? c.render(row) : (row[c.key] ?? '—')}
-                                    </td>
-                                ))}
-                                <td className="px-5 py-3 text-right">
-                                    <div className="flex items-center justify-end gap-2">
+                            <div key={row.Id} className="px-4 py-3.5">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="flex-1 min-w-0">
+                                        {columns.map(c => (
+                                            <div key={c.key} className={c.key === columns[0]?.key ? 'mb-1' : 'mb-0.5'}>
+                                                {c.render ? c.render(row) : (
+                                                    c.key === columns[0]?.key
+                                                        ? <p className="text-sm font-semibold text-white truncate">{row[c.key] ?? '—'}</p>
+                                                        : (row[c.key] ? <p className="text-xs text-textDim truncate">{row[c.key]}</p> : null)
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div className="flex items-center gap-1 flex-shrink-0">
                                         <button onClick={() => onEdit(row)}
-                                            className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
-                                            <Pencil className="w-3.5 h-3.5" />
+                                            className="p-2.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
+                                            <Pencil className="w-5 h-5" />
                                         </button>
                                         <button onClick={() => onDelete(row)}
-                                            className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title={row.IsActive ? 'Desactivar' : 'Ya inactivo'}>
-                                            <Trash2 className="w-3.5 h-3.5" />
+                                            className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                            <Trash2 className="w-5 h-5" />
                                         </button>
                                     </div>
-                                </td>
-                            </tr>
+                                </div>
+                            </div>
                         ))}
-                    </tbody>
-                </table>
+                    </div>
+                    {/* Desktop table view */}
+                    <div className="hidden sm:block overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="border-b border-white/5">
+                                    {columns.map(c => (
+                                        <th key={c.key} className="px-5 py-3 text-left text-[11px] font-bold text-textDim uppercase tracking-widest">{c.label}</th>
+                                    ))}
+                                    <th className="px-5 py-3 text-right text-[11px] font-bold text-textDim uppercase tracking-widest">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map(row => (
+                                    <tr key={row.Id} className="border-b border-white/5 hover:bg-white/3 transition-colors">
+                                        {columns.map(c => (
+                                            <td key={c.key} className="px-5 py-3 text-textMuted">
+                                                {c.render ? c.render(row) : (row[c.key] ?? '—')}
+                                            </td>
+                                        ))}
+                                        <td className="px-5 py-3 text-right">
+                                            <div className="flex items-center justify-end gap-2">
+                                                <button onClick={() => onEdit(row)}
+                                                    className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
+                                                    <Pencil className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button onClick={() => onDelete(row)}
+                                                    className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </>
             )}
         </div>
     </div>
@@ -65,15 +100,15 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
 
 // ── Modal Form ────────────────────────────────────────────────────────────────
 const Modal = ({ title, fields, values, onChange, onSave, onClose, saving }) => (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-        <div className="glass-card border border-white/10 rounded-2xl w-full max-w-md p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+        <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
                 <h3 className="font-bold text-white text-lg">{title}</h3>
                 <button onClick={onClose} className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-xl transition-colors">
                     <X className="w-5 h-5" />
                 </button>
             </div>
-            <div className="space-y-4">
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
                 {fields.map(f => (
                     <div key={f.key}>
                         <label className="block text-sm font-semibold text-textMuted mb-1.5">{f.label}{f.required && <span className="text-red-400 ml-1">*</span>}</label>
@@ -98,7 +133,7 @@ const Modal = ({ title, fields, values, onChange, onSave, onClose, saving }) => 
                     </div>
                 ))}
             </div>
-            <div className="flex gap-3 mt-6">
+            <div className="flex gap-3 px-6 py-4 border-t border-white/5 flex-shrink-0">
                 <button onClick={onClose} className="flex-1 px-4 py-2.5 bg-white/5 hover:bg-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
                     Cancelar
                 </button>
@@ -147,9 +182,11 @@ const TiposSolicitud = () => {
     };
 
     const remove = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/tipos/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/tipos/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const fields = [
@@ -163,11 +200,6 @@ const TiposSolicitud = () => {
                 columns={[
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Descripcion', label: 'Descripción' },
-                    { key: 'IsActive', label: 'Estado', render: r => (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
-                            {r.IsActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                    )},
                 ]}
                 rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
             />
@@ -233,15 +265,19 @@ const Motivos = () => {
     };
 
     const removeMaestro = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/motivos-maestros/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/motivos-maestros/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const removeDetalle = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/motivos-detalle/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/motivos-detalle/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const maestroOpts = maestros.filter(m => m.IsActive).map(m => ({ value: m.Id, label: m.Nombre }));
@@ -250,7 +286,7 @@ const Motivos = () => {
         <div className="space-y-4">
             {/* Maestros */}
             <div className="glass-card border border-white/10 rounded-2xl overflow-hidden">
-                <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between">
+                <div className="px-4 sm:px-6 py-4 border-b border-white/5 flex items-center justify-between">
                     <h3 className="font-bold text-white flex items-center gap-2">
                         <Layers className="w-4 h-4 text-primary" /> Motivos Maestros
                         <span className="ml-2 px-2 py-0.5 rounded-full bg-white/5 text-textDim text-xs">{maestros.length}</span>
@@ -268,8 +304,8 @@ const Motivos = () => {
                             const subs = detalles.filter(d => d.MotivoMaestroId === m.Id);
                             const open = expanded[m.Id];
                             return (
-                                <div key={m.Id} className={`border-b border-white/5 ${!m.IsActive ? 'opacity-40' : ''}`}>
-                                    <div className="flex items-center px-5 py-3 hover:bg-white/3 transition-colors">
+                                <div key={m.Id} className="border-b border-white/5">
+                                    <div className="flex items-center px-4 sm:px-5 py-3 hover:bg-white/3 transition-colors">
                                         <button onClick={() => setExpanded(p => ({ ...p, [m.Id]: !p[m.Id] }))}
                                             className="mr-2 text-textDim hover:text-primary transition-colors">
                                             {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -280,17 +316,17 @@ const Motivos = () => {
                                         <span className="text-textDim text-xs mr-4">{subs.length} detalle{subs.length !== 1 ? 's' : ''}</span>
                                         <div className="flex items-center gap-2">
                                             <button onClick={() => { setForm({ Nombre: m.Nombre }); setModal(m.Id); setModalType('maestro'); }}
-                                                className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
-                                                <Pencil className="w-3.5 h-3.5" />
+                                                className="p-2 sm:p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                                                <Pencil className="w-4 sm:w-3.5 h-4 sm:h-3.5" />
                                             </button>
                                             <button onClick={() => removeMaestro(m)}
-                                                className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
-                                                <Trash2 className="w-3.5 h-3.5" />
+                                                className="p-2 sm:p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
+                                                <Trash2 className="w-4 sm:w-3.5 h-4 sm:h-3.5" />
                                             </button>
                                         </div>
                                     </div>
                                     {open && (
-                                        <div className="bg-black/10 border-t border-white/5 px-12 py-2">
+                                        <div className="bg-black/10 border-t border-white/5 px-4 sm:px-12 py-2">
                                             <div className="flex items-center justify-between mb-2">
                                                 <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Detalles</span>
                                                 <button onClick={() => { setForm({ Nombre: '', MotivoMaestroId: m.Id }); setModal('add'); setModalType('detalle'); }}
@@ -301,16 +337,16 @@ const Motivos = () => {
                                             {subs.length === 0 ? (
                                                 <p className="text-xs text-textDim italic py-1">Sin detalles.</p>
                                             ) : subs.map(d => (
-                                                <div key={d.Id} className={`flex items-center justify-between py-1.5 ${!d.IsActive ? 'opacity-40' : ''}`}>
+                                                <div key={d.Id} className="flex items-center justify-between py-1.5">
                                                     <span className="text-sm text-textMuted">• {d.Nombre}</span>
                                                     <div className="flex items-center gap-1.5">
                                                         <button onClick={() => { setForm({ Nombre: d.Nombre, MotivoMaestroId: d.MotivoMaestroId }); setModal(d.Id); setModalType('detalle'); }}
-                                                            className="p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
-                                                            <Pencil className="w-3 h-3" />
+                                                            className="p-2 sm:p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                                                            <Pencil className="w-4 sm:w-3 h-4 sm:h-3" />
                                                         </button>
                                                         <button onClick={() => removeDetalle(d)}
-                                                            className="p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
-                                                            <Trash2 className="w-3 h-3" />
+                                                            className="p-2 sm:p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
+                                                            <Trash2 className="w-4 sm:w-3 h-4 sm:h-3" />
                                                         </button>
                                                     </div>
                                                 </div>
@@ -378,9 +414,11 @@ const Areas = () => {
     };
 
     const remove = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/areas/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/areas/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     return (
@@ -389,11 +427,6 @@ const Areas = () => {
                 columns={[
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Descripcion', label: 'Descripción' },
-                    { key: 'IsActive', label: 'Estado', render: r => (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
-                            {r.IsActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                    )},
                 ]}
                 rows={rows} loading={loading}
                 onAdd={() => { setForm({ Nombre: '', Descripcion: '' }); setModal('add'); }}
@@ -449,9 +482,11 @@ const TiposDefecto = () => {
     };
 
     const remove = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/tipos-defecto/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/tipos-defecto/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const fields = [
@@ -465,11 +500,6 @@ const TiposDefecto = () => {
                 columns={[
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Descripcion', label: 'Descripción' },
-                    { key: 'IsActive', label: 'Estado', render: r => (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
-                            {r.IsActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                    )},
                 ]}
                 rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
             />
@@ -519,9 +549,11 @@ const Aprobadores = () => {
     };
 
     const remove = async (row) => {
-        if (!confirm(`¿Desactivar "${row.Nombre}"?`)) return;
-        await axios.delete(`${API}/configuracion/aprobadores/${row.Id}`, { headers: authHeaders() });
-        load();
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/aprobadores/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
     };
 
     const fields = [
@@ -535,11 +567,6 @@ const Aprobadores = () => {
                 columns={[
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Cargo', label: 'Cargo' },
-                    { key: 'IsActive', label: 'Estado', render: r => (
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${r.IsActive ? 'bg-slaSafe/10 text-slaSafe border-slaSafe/20' : 'bg-white/5 text-textDim border-white/10'}`}>
-                            {r.IsActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                    )},
                 ]}
                 rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
             />
@@ -555,11 +582,11 @@ const Aprobadores = () => {
 
 // ── MAIN COMPONENT ────────────────────────────────────────────────────────────
 const TABS = [
-    { key: 'tipos', label: 'Tipos de Solicitud', icon: Tag },
-    { key: 'motivos', label: 'Motivos', icon: Layers },
-    { key: 'areas', label: 'Áreas', icon: Building2 },
-    { key: 'tiposDefecto', label: 'Tipos de Defecto', icon: ShieldAlert },
-    { key: 'aprobadores', label: 'Aprobadores', icon: UserCheck },
+    { key: 'tipos', label: 'Tipos de Solicitud', shortLabel: 'Tipos', icon: Tag },
+    { key: 'motivos', label: 'Motivos', shortLabel: 'Motivos', icon: Layers },
+    { key: 'areas', label: 'Áreas', shortLabel: 'Áreas', icon: Building2 },
+    { key: 'tiposDefecto', label: 'Tipos de Defecto', shortLabel: 'Defectos', icon: ShieldAlert },
+    { key: 'aprobadores', label: 'Aprobadores', shortLabel: 'Aprob.', icon: UserCheck },
 ];
 
 const Configuracion = () => {
@@ -568,17 +595,17 @@ const Configuracion = () => {
     return (
         <div className="space-y-6">
             {/* Tab bar */}
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-2 overflow-x-auto scrollbar-hide flex-nowrap pb-1">
                 {TABS.map(t => {
                     const Icon = t.icon;
                     return (
                         <button key={t.key} onClick={() => setTab(t.key)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${
+                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all border whitespace-nowrap flex-shrink-0 ${
                                 tab === t.key
                                     ? 'bg-primary/20 text-primary border-primary/30'
                                     : 'bg-white/5 text-textDim border-white/10 hover:bg-white/10'
                             }`}>
-                            <Icon className="w-4 h-4" /> {t.label}
+                            <Icon className="w-4 h-4" /> <span className="hidden sm:inline">{t.label}</span><span className="sm:hidden">{t.shortLabel}</span>
                         </button>
                     );
                 })}

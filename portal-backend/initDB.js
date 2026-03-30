@@ -129,6 +129,15 @@ export const initTables = async () => {
       );
     `);
 
+    // Migration: Add HistoryId column to PQRS_Attachments
+    await pool.request().query(`
+      IF NOT EXISTS (
+        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_NAME='PQRS_Attachments' AND COLUMN_NAME='HistoryId'
+      )
+      ALTER TABLE PQRS_Attachments ADD HistoryId INT NULL;
+    `);
+
     // ── Configuracion Tables ──────────────────────────────────────────
 
     // Tipos de Solicitud

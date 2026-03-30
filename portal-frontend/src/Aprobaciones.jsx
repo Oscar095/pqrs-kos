@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, ShieldCheck } from 'lucide-react';
+import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, ShieldCheck, Camera } from 'lucide-react';
 
 const API = '/api';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -22,9 +22,25 @@ const Aprobaciones = () => {
     });
     const [fotos, setFotos] = useState([]);
     const [fotoPreviews, setFotoPreviews] = useState([]);
+    const [adjuntoUrls, setAdjuntoUrls] = useState({});
+    const [lightboxUrl, setLightboxUrl] = useState(null);
+    const [thumbnailUrls, setThumbnailUrls] = useState({});
+    const loadingThumbnailsRef = useRef(new Set());
+
+    const loadThumbnail = async (adjuntoId) => {
+        if (!adjuntoId || thumbnailUrls[adjuntoId] || loadingThumbnailsRef.current.has(adjuntoId)) return;
+        loadingThumbnailsRef.current.add(adjuntoId);
+        try {
+            const res = await axios.get(`${API}/aprobaciones/adjuntos/${adjuntoId}/url`, { headers: authHeaders() });
+            setThumbnailUrls(prev => ({ ...prev, [adjuntoId]: res.data.url }));
+        } catch (e) { /* silenciar */ }
+        finally { loadingThumbnailsRef.current.delete(adjuntoId); }
+    };
 
     const loadAprobaciones = async () => {
         setLoading(true);
+        setThumbnailUrls({});
+        loadingThumbnailsRef.current.clear();
         try {
             const params = new URLSearchParams();
             if (search) params.append('search', search);
@@ -49,6 +65,9 @@ const Aprobaciones = () => {
 
     useEffect(() => { loadCatalogs(); }, []);
     useEffect(() => { loadAprobaciones(); }, [search, filterTipo]);
+    useEffect(() => {
+        aprobaciones.forEach(a => { if (a.PrimerAdjuntoId) loadThumbnail(a.PrimerAdjuntoId); });
+    }, [aprobaciones]);
 
     const openCreate = () => {
         setEditingId(null);
@@ -114,13 +133,22 @@ const Aprobaciones = () => {
         try {
             const res = await axios.get(`${API}/aprobaciones/${id}`, { headers: authHeaders() });
             setDetailData(res.data);
+            setAdjuntoUrls({});
+            res.data.adjuntos.forEach(async (adj) => {
+                try {
+                    const urlRes = await axios.get(`${API}/aprobaciones/adjuntos/${adj.Id}/url`, { headers: authHeaders() });
+                    setAdjuntoUrls(prev => ({ ...prev, [adj.Id]: urlRes.data.url }));
+                } catch (e) { /* silenciar errores individuales */ }
+            });
         } catch (e) { alert('Error al cargar detalle'); }
     };
 
-    const getAdjuntoUrl = async (adjId) => {
+    const loadAdjuntoUrl = async (adjId) => {
+        if (adjuntoUrls[adjId]) { setLightboxUrl(adjuntoUrls[adjId]); return; }
         try {
             const res = await axios.get(`${API}/aprobaciones/adjuntos/${adjId}/url`, { headers: authHeaders() });
-            window.open(res.data.url, '_blank');
+            setAdjuntoUrls(prev => ({ ...prev, [adjId]: res.data.url }));
+            setLightboxUrl(res.data.url);
         } catch (e) { alert('Error al obtener imagen'); }
     };
 
@@ -149,81 +177,92 @@ const Aprobaciones = () => {
                 </div>
                 <button onClick={openCreate}
                     className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-primary to-primary-dark text-white rounded-xl text-sm font-semibold hover:shadow-glow-blue transition-all">
-                    <Plus className="w-4 h-4" /> Nueva Aprobación
+                    <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Nueva Aprobación</span><span className="sm:hidden">Nuevo</span>
                 </button>
             </div>
 
-            {/* Tabla */}
-            <div className="glass-card border border-white/10 rounded-2xl overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left">
-                        <thead>
-                            <tr className="border-b border-white/5">
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Tipo Defecto</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Aprobado Por</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Fecha</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Creado Por</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest">Fotos</th>
-                                <th className="px-5 py-4 text-[11px] font-bold text-textDim uppercase tracking-widest text-right">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.03]">
-                            {loading ? (
-                                <tr>
-                                    <td colSpan="6" className="px-5 py-12 text-center">
-                                        <div className="flex items-center justify-center gap-3">
-                                            <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
-                                            <span className="text-textMuted text-sm">Cargando...</span>
+            {/* Gallery Grid */}
+            {loading ? (
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <div key={i} className="glass-card border border-white/10 rounded-2xl overflow-hidden">
+                            <div className="aspect-[4/3] bg-white/5 animate-pulse" />
+                            <div className="p-2 sm:p-3 space-y-2">
+                                <div className="h-4 bg-white/5 rounded-lg animate-pulse w-3/4" />
+                                <div className="h-3 bg-white/5 rounded-lg animate-pulse w-1/2" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            ) : aprobaciones.length === 0 ? (
+                <div className="glass-card border border-white/10 rounded-2xl px-5 py-12 text-center text-textMuted text-sm">
+                    No hay aprobaciones registradas.
+                </div>
+            ) : (
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                    {aprobaciones.map(a => {
+                        const thumbUrl = a.PrimerAdjuntoId ? thumbnailUrls[a.PrimerAdjuntoId] : null;
+                        const thumbLoading = a.PrimerAdjuntoId && !thumbUrl;
+                        return (
+                            <div key={a.Id} onClick={() => openDetail(a.Id)}
+                                className="group glass-card border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-primary/20 hover:shadow-glow-blue transition-all">
+                                {/* Image area */}
+                                <div className="relative aspect-[4/3] bg-white/5 overflow-hidden">
+                                    {thumbUrl ? (
+                                        <img src={thumbUrl} alt={a.TipoDefectoNombre || 'Aprobacion'}
+                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                                    ) : thumbLoading ? (
+                                        <div className="flex items-center justify-center h-full">
+                                            <div className="w-6 h-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
                                         </div>
-                                    </td>
-                                </tr>
-                            ) : aprobaciones.length === 0 ? (
-                                <tr>
-                                    <td colSpan="6" className="px-5 py-12 text-center text-textMuted text-sm">
-                                        No hay aprobaciones registradas.
-                                    </td>
-                                </tr>
-                            ) : aprobaciones.map(a => (
-                                <tr key={a.Id} className="hover:bg-white/[0.03] transition-colors">
-                                    <td className="px-5 py-3 text-sm text-textMuted">{a.TipoDefectoNombre || '—'}</td>
-                                    <td className="px-5 py-3 text-sm text-textMuted font-medium">{a.AprobadoPorNombre}</td>
-                                    <td className="px-5 py-3 text-sm text-textDim">
-                                        {a.FechaAprobacion ? new Date(a.FechaAprobacion).toLocaleDateString() : '—'}
-                                    </td>
-                                    <td className="px-5 py-3 text-sm text-textDim">{a.CreatedByNombre}</td>
-                                    <td className="px-5 py-3">
-                                        <span className="flex items-center gap-1 text-sm text-textDim">
-                                            <Image className="w-3.5 h-3.5" /> {a.NumFotos}
-                                        </span>
-                                    </td>
-                                    <td className="px-5 py-3 text-right">
-                                        <div className="flex items-center justify-end gap-2">
-                                            <button onClick={() => openDetail(a.Id)}
-                                                className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Ver detalle">
-                                                <Eye className="w-3.5 h-3.5" />
-                                            </button>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center h-full text-textDim/40">
+                                            <Image className="w-10 h-10 mb-1" />
+                                            <span className="text-xs">Sin fotos</span>
+                                        </div>
+                                    )}
+                                    {/* Hover overlay */}
+                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                                        <Eye className="w-8 h-8 text-white/80" />
+                                    </div>
+                                    {/* Photo count badge */}
+                                    {a.NumFotos > 0 && (
+                                        <div className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-black/60 backdrop-blur-sm rounded-lg text-xs text-white font-medium">
+                                            <Camera className="w-3 h-3" /> {a.NumFotos}
+                                        </div>
+                                    )}
+                                </div>
+                                {/* Info area */}
+                                <div className="p-2 sm:p-3">
+                                    <p className="text-xs sm:text-sm font-semibold text-white truncate">{a.TipoDefectoNombre || 'Sin tipo'}</p>
+                                    <div className="flex items-center justify-between mt-1">
+                                        <p className="text-[10px] sm:text-xs text-textDim truncate">
+                                            <span className="hidden sm:inline">{a.AprobadoPorNombre} · </span>
+                                            {a.FechaAprobacion ? new Date(a.FechaAprobacion).toLocaleDateString() : '—'}
+                                        </p>
+                                        <div className="flex items-center gap-0.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
                                             <button onClick={() => openEdit(a)}
-                                                className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
-                                                <Pencil className="w-3.5 h-3.5" />
+                                                className="p-1 sm:p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
+                                                <Pencil className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                                             </button>
                                             <button onClick={() => handleDelete(a)}
-                                                className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
-                                                <Trash2 className="w-3.5 h-3.5" />
+                                                className="p-1 sm:p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                                <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                                             </button>
                                         </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
-            </div>
+            )}
 
             {/* Modal Crear/Editar */}
             {showModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-                    <div className="glass-card border border-white/10 rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between mb-6">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+                    <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-lg h-[100dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
                             <h3 className="font-bold text-white text-lg">
                                 {editingId ? 'Editar Aprobación' : 'Nueva Aprobación'}
                             </h3>
@@ -231,7 +270,7 @@ const Aprobaciones = () => {
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
-                        <div className="space-y-4">
+                        <div className="flex-1 overflow-y-auto p-6 space-y-4">
                             {/* Tipo de Defecto */}
                             <div>
                                 <label className="block text-sm font-semibold text-textMuted mb-1.5">Tipo de Defecto</label>
@@ -288,7 +327,7 @@ const Aprobaciones = () => {
                                 </div>
                             )}
                         </div>
-                        <div className="flex gap-3 mt-6">
+                        <div className="flex gap-3 px-6 py-4 border-t border-white/5 flex-shrink-0">
                             <button onClick={() => setShowModal(false)}
                                 className="flex-1 px-4 py-2.5 bg-white/5 hover:bg-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
                                 Cancelar
@@ -304,9 +343,9 @@ const Aprobaciones = () => {
 
             {/* Modal Detalle */}
             {detailData && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4">
-                    <div className="glass-card border border-white/10 rounded-2xl w-full max-w-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between mb-6">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
+                    <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
                             <h3 className="font-bold text-white text-lg flex items-center gap-2">
                                 <ShieldCheck className="w-5 h-5 text-primary" />
                                 Aprobación #{detailData.aprobacion.Id}
@@ -316,66 +355,85 @@ const Aprobaciones = () => {
                             </button>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Tipo de Defecto</span>
-                                <p className="text-sm text-white mt-1">{detailData.aprobacion.TipoDefectoNombre || '—'}</p>
-                            </div>
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Aprobado Por</span>
-                                <p className="text-sm text-white mt-1">{detailData.aprobacion.AprobadoPorNombre}</p>
-                            </div>
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Fecha de Aprobación</span>
-                                <p className="text-sm text-white mt-1">
-                                    {detailData.aprobacion.FechaAprobacion
-                                        ? new Date(detailData.aprobacion.FechaAprobacion).toLocaleDateString()
-                                        : '—'}
-                                </p>
-                            </div>
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Registrado Por</span>
-                                <p className="text-sm text-white mt-1">{detailData.aprobacion.CreatedByNombre}</p>
-                            </div>
-                        </div>
-
-                        {detailData.aprobacion.Observaciones && (
-                            <div className="mb-6">
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Observaciones</span>
-                                <p className="text-sm text-textMuted mt-1 whitespace-pre-wrap">{detailData.aprobacion.Observaciones}</p>
-                            </div>
-                        )}
-
-                        {/* Galería de fotos */}
-                        {detailData.adjuntos.length > 0 && (
-                            <div>
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold mb-3 block">
-                                    Fotografías ({detailData.adjuntos.length})
-                                </span>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                    {detailData.adjuntos.map(adj => (
-                                        <button key={adj.Id} onClick={() => getAdjuntoUrl(adj.Id)}
-                                            className="group relative aspect-square bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
-                                            <div className="flex flex-col items-center justify-center h-full p-3">
-                                                <Image className="w-8 h-8 text-textDim group-hover:text-primary transition-colors mb-2" />
-                                                <span className="text-[11px] text-textDim text-center truncate w-full">{adj.FileName}</span>
-                                            </div>
-                                            <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                                <Eye className="w-6 h-6 text-primary" />
-                                            </div>
-                                        </button>
-                                    ))}
+                        <div className="flex-1 overflow-y-auto p-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Tipo de Defecto</span>
+                                    <p className="text-sm text-white mt-1">{detailData.aprobacion.TipoDefectoNombre || '—'}</p>
+                                </div>
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Aprobado Por</span>
+                                    <p className="text-sm text-white mt-1">{detailData.aprobacion.AprobadoPorNombre}</p>
+                                </div>
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Fecha de Aprobación</span>
+                                    <p className="text-sm text-white mt-1">
+                                        {detailData.aprobacion.FechaAprobacion
+                                            ? new Date(detailData.aprobacion.FechaAprobacion).toLocaleDateString()
+                                            : '—'}
+                                    </p>
+                                </div>
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Registrado Por</span>
+                                    <p className="text-sm text-white mt-1">{detailData.aprobacion.CreatedByNombre}</p>
                                 </div>
                             </div>
-                        )}
 
-                        <div className="mt-6">
+                            {detailData.aprobacion.Observaciones && (
+                                <div className="mb-6">
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Observaciones</span>
+                                    <p className="text-sm text-textMuted mt-1 whitespace-pre-wrap">{detailData.aprobacion.Observaciones}</p>
+                                </div>
+                            )}
+
+                            {/* Galería de fotos con lightbox */}
+                            {detailData.adjuntos.length > 0 && (
+                                <div>
+                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold mb-3 block">
+                                        Fotografías ({detailData.adjuntos.length})
+                                    </span>
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                        {detailData.adjuntos.map(adj => (
+                                            <button key={adj.Id} onClick={() => loadAdjuntoUrl(adj.Id)}
+                                                className="group relative aspect-square bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
+                                                {adjuntoUrls[adj.Id] ? (
+                                                    <img src={adjuntoUrls[adj.Id]} alt={adj.FileName}
+                                                        className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <div className="flex flex-col items-center justify-center h-full p-3">
+                                                        <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin mb-2"></div>
+                                                        <span className="text-[11px] text-textDim text-center truncate w-full">{adj.FileName}</span>
+                                                    </div>
+                                                )}
+                                                <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                                    <Eye className="w-6 h-6 text-primary" />
+                                                </div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="px-6 py-4 border-t border-white/5 flex-shrink-0">
                             <button onClick={() => setDetailData(null)}
                                 className="w-full px-4 py-2.5 bg-white/5 hover:bg-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
                                 Cerrar
                             </button>
                         </div>
                     </div>
+                </div>
+            )}
+            {/* Lightbox fullscreen */}
+            {lightboxUrl && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-sm p-4"
+                    onClick={() => setLightboxUrl(null)}>
+                    <button className="absolute top-4 right-4 p-2 text-white/60 hover:text-white bg-white/10 rounded-xl transition-colors"
+                        onClick={() => setLightboxUrl(null)}>
+                        <X className="w-6 h-6" />
+                    </button>
+                    <img src={lightboxUrl} alt="Aprobación" className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
+                        onClick={e => e.stopPropagation()} />
                 </div>
             )}
         </div>

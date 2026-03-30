@@ -25,12 +25,19 @@ export const getAprobaciones = async (req, res) => {
                    td.Nombre AS TipoDefectoNombre,
                    COALESCE(ap.Nombre, ua.Name) AS AprobadoPorNombre,
                    uc.Name AS CreatedByNombre,
-                   (SELECT COUNT(*) FROM PQRS_AprobacionesAdjuntos adj WHERE adj.AprobacionId = a.Id) AS NumFotos
+                   (SELECT COUNT(*) FROM PQRS_AprobacionesAdjuntos adj WHERE adj.AprobacionId = a.Id) AS NumFotos,
+                   fa.Id AS PrimerAdjuntoId
             FROM PQRS_Aprobaciones a
             LEFT JOIN PQRS_TiposDefecto td ON a.TipoDefectoId = td.Id
             LEFT JOIN PQRS_Aprobadores ap ON a.AprobadorId = ap.Id
             LEFT JOIN PQRS_Users ua ON a.AprobadoPorUserId = ua.Id
             LEFT JOIN PQRS_Users uc ON a.CreatedByUserId = uc.Id
+            OUTER APPLY (
+                SELECT TOP 1 adj.Id
+                FROM PQRS_AprobacionesAdjuntos adj
+                WHERE adj.AprobacionId = a.Id
+                ORDER BY adj.CreatedAt ASC
+            ) fa
             WHERE a.IsActive = 1
         `;
 
