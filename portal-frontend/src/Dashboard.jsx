@@ -669,12 +669,12 @@ const Dashboard = ({ user, onLogout }) => {
                     {activeTab === 'usuarios' && <UsersAdmin />}
 
                     {/* Configuracion */}
-                    {activeTab === 'configuracion' && <Configuracion />}
+                    {activeTab === 'configuracion' && <Configuracion user={user} />}
 
                     {/* Analisis - placeholder */}
-                    {activeTab === 'aprobaciones' && <Aprobaciones />}
+                    {activeTab === 'aprobaciones' && <Aprobaciones user={user} />}
 
-                    {activeTab === 'evidencias' && <Evidencias />}
+                    {activeTab === 'evidencias' && <Evidencias user={user} />}
 
                     {activeTab === 'analisis' && (
                         <div className="flex flex-col items-center justify-center py-24 text-center">

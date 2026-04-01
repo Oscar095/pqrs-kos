@@ -7,7 +7,7 @@ const API = '/api';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
 // ── Generic CRUD Table ────────────────────────────────────────────────────────
-const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, loading }) => (
+const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, loading, isAdmin }) => (
     <div className="glass-card border border-white/10 rounded-2xl overflow-hidden">
         <div className="px-4 sm:px-6 py-4 border-b border-white/5 flex items-center justify-between">
             <h3 className="font-bold text-white flex items-center gap-2">
@@ -47,10 +47,12 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                                             className="p-2.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
                                             <Pencil className="w-5 h-5" />
                                         </button>
-                                        <button onClick={() => onDelete(row)}
-                                            className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
-                                            <Trash2 className="w-5 h-5" />
-                                        </button>
+                                        {isAdmin && (
+                                            <button onClick={() => onDelete(row)}
+                                                className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                                <Trash2 className="w-5 h-5" />
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -81,10 +83,12 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                                                     className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
                                                     <Pencil className="w-3.5 h-3.5" />
                                                 </button>
-                                                <button onClick={() => onDelete(row)}
-                                                    className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
-                                                    <Trash2 className="w-3.5 h-3.5" />
-                                                </button>
+                                                {isAdmin && (
+                                                    <button onClick={() => onDelete(row)}
+                                                        className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
@@ -147,7 +151,7 @@ const Modal = ({ title, fields, values, onChange, onSave, onClose, saving }) => 
 );
 
 // ── SECCIÓN: Tipos de Solicitud ───────────────────────────────────────────────
-const TiposSolicitud = () => {
+const TiposSolicitud = ({ isAdmin }) => {
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [modal, setModal] = useState(null);
@@ -201,7 +205,7 @@ const TiposSolicitud = () => {
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Descripcion', label: 'Descripción' },
                 ]}
-                rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
+                rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove} isAdmin={isAdmin}
             />
             {modal !== null && (
                 <Modal title={modal === 'add' ? 'Nuevo Tipo de Solicitud' : 'Editar Tipo de Solicitud'}
@@ -214,7 +218,7 @@ const TiposSolicitud = () => {
 };
 
 // ── SECCIÓN: Motivos Maestros + Detalle ───────────────────────────────────────
-const Motivos = () => {
+const Motivos = ({ isAdmin }) => {
     const [maestros, setMaestros] = useState([]);
     const [detalles, setDetalles] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -319,10 +323,12 @@ const Motivos = () => {
                                                 className="p-2 sm:p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
                                                 <Pencil className="w-4 sm:w-3.5 h-4 sm:h-3.5" />
                                             </button>
-                                            <button onClick={() => removeMaestro(m)}
-                                                className="p-2 sm:p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
-                                                <Trash2 className="w-4 sm:w-3.5 h-4 sm:h-3.5" />
-                                            </button>
+                                            {isAdmin && (
+                                                <button onClick={() => removeMaestro(m)}
+                                                    className="p-2 sm:p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
+                                                    <Trash2 className="w-4 sm:w-3.5 h-4 sm:h-3.5" />
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
                                     {open && (
@@ -344,10 +350,12 @@ const Motivos = () => {
                                                             className="p-2 sm:p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
                                                             <Pencil className="w-4 sm:w-3 h-4 sm:h-3" />
                                                         </button>
-                                                        <button onClick={() => removeDetalle(d)}
-                                                            className="p-2 sm:p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
-                                                            <Trash2 className="w-4 sm:w-3 h-4 sm:h-3" />
-                                                        </button>
+                                                        {isAdmin && (
+                                                            <button onClick={() => removeDetalle(d)}
+                                                                className="p-2 sm:p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
+                                                                <Trash2 className="w-4 sm:w-3 h-4 sm:h-3" />
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </div>
                                             ))}
@@ -383,7 +391,7 @@ const Motivos = () => {
 };
 
 // ── SECCIÓN: Áreas ────────────────────────────────────────────────────────────
-const Areas = () => {
+const Areas = ({ isAdmin }) => {
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [modal, setModal] = useState(null);
@@ -431,7 +439,7 @@ const Areas = () => {
                 rows={rows} loading={loading}
                 onAdd={() => { setForm({ Nombre: '', Descripcion: '' }); setModal('add'); }}
                 onEdit={row => { setForm({ Nombre: row.Nombre, Descripcion: row.Descripcion || '' }); setModal(row.Id); }}
-                onDelete={remove}
+                onDelete={remove} isAdmin={isAdmin}
             />
             {modal !== null && (
                 <Modal title={modal === 'add' ? 'Nueva Área' : 'Editar Área'}
@@ -447,7 +455,7 @@ const Areas = () => {
 };
 
 // ── SECCIÓN: Tipos de Defecto ─────────────────────────────────────────────────
-const TiposDefecto = () => {
+const TiposDefecto = ({ isAdmin }) => {
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [modal, setModal] = useState(null);
@@ -501,7 +509,7 @@ const TiposDefecto = () => {
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Descripcion', label: 'Descripción' },
                 ]}
-                rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
+                rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove} isAdmin={isAdmin}
             />
             {modal !== null && (
                 <Modal title={modal === 'add' ? 'Nuevo Tipo de Defecto' : 'Editar Tipo de Defecto'}
@@ -514,7 +522,7 @@ const TiposDefecto = () => {
 };
 
 // ── SECCIÓN: Aprobadores ─────────────────────────────────────────────────────
-const Aprobadores = () => {
+const Aprobadores = ({ isAdmin }) => {
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [modal, setModal] = useState(null);
@@ -568,7 +576,7 @@ const Aprobadores = () => {
                     { key: 'Nombre', label: 'Nombre' },
                     { key: 'Cargo', label: 'Cargo' },
                 ]}
-                rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove}
+                rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove} isAdmin={isAdmin}
             />
             {modal !== null && (
                 <Modal title={modal === 'add' ? 'Nuevo Aprobador' : 'Editar Aprobador'}
@@ -589,8 +597,9 @@ const TABS = [
     { key: 'aprobadores', label: 'Aprobadores', shortLabel: 'Aprob.', icon: UserCheck },
 ];
 
-const Configuracion = () => {
+const Configuracion = ({ user }) => {
     const [tab, setTab] = useState('tipos');
+    const isAdmin = user?.roleId === 1;
 
     return (
         <div className="space-y-6">
@@ -612,11 +621,11 @@ const Configuracion = () => {
             </div>
 
             {/* Content */}
-            {tab === 'tipos' && <TiposSolicitud />}
-            {tab === 'motivos' && <Motivos />}
-            {tab === 'areas' && <Areas />}
-            {tab === 'tiposDefecto' && <TiposDefecto />}
-            {tab === 'aprobadores' && <Aprobadores />}
+            {tab === 'tipos' && <TiposSolicitud isAdmin={isAdmin} />}
+            {tab === 'motivos' && <Motivos isAdmin={isAdmin} />}
+            {tab === 'areas' && <Areas isAdmin={isAdmin} />}
+            {tab === 'tiposDefecto' && <TiposDefecto isAdmin={isAdmin} />}
+            {tab === 'aprobadores' && <Aprobadores isAdmin={isAdmin} />}
         </div>
     );
 };

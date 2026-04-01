@@ -5,7 +5,7 @@ import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, ShieldC
 const API = '/api';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
-const Aprobaciones = () => {
+const Aprobaciones = ({ user }) => {
     const [aprobaciones, setAprobaciones] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -97,12 +97,22 @@ const Aprobaciones = () => {
     };
 
     const handleSave = async () => {
+        if (!form.TipoDefectoId) return alert('Selecciona el tipo de defecto');
         if (!form.AprobadorId) return alert('Selecciona quién aprobó');
         if (!form.FechaAprobacion) return alert('La fecha de aprobación es requerida');
+        if (!form.Observaciones?.trim()) return alert('Las observaciones son requeridas');
         setSaving(true);
         try {
             if (editingId) {
-                await axios.put(`${API}/aprobaciones/${editingId}`, form, { headers: authHeaders() });
+                const fd = new FormData();
+                fd.append('TipoDefectoId', form.TipoDefectoId);
+                fd.append('AprobadorId', form.AprobadorId);
+                fd.append('FechaAprobacion', form.FechaAprobacion);
+                fd.append('Observaciones', form.Observaciones);
+                fotos.forEach(f => fd.append('fotos', f));
+                await axios.put(`${API}/aprobaciones/${editingId}`, fd, {
+                    headers: { ...authHeaders(), 'Content-Type': 'multipart/form-data' }
+                });
             } else {
                 const fd = new FormData();
                 fd.append('TipoDefectoId', form.TipoDefectoId);
@@ -245,10 +255,12 @@ const Aprobaciones = () => {
                                                 className="p-1 sm:p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
                                                 <Pencil className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                                             </button>
-                                            <button onClick={() => handleDelete(a)}
-                                                className="p-1 sm:p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
-                                                <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                                            </button>
+                                            {user?.roleId === 1 && (
+                                                <button onClick={() => handleDelete(a)}
+                                                    className="p-1 sm:p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                                    <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -273,7 +285,7 @@ const Aprobaciones = () => {
                         <div className="flex-1 overflow-y-auto p-6 space-y-4">
                             {/* Tipo de Defecto */}
                             <div>
-                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Tipo de Defecto</label>
+                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Tipo de Defecto <span className="text-red-400">*</span></label>
                                 <select value={form.TipoDefectoId} onChange={e => setForm(p => ({ ...p, TipoDefectoId: e.target.value }))}
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm"
                                     style={{ background: '#1e2d3d' }}>
@@ -304,28 +316,28 @@ const Aprobaciones = () => {
                             </div>
                             {/* Observaciones */}
                             <div>
-                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Observaciones</label>
+                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Observaciones <span className="text-red-400">*</span></label>
                                 <textarea value={form.Observaciones}
                                     onChange={e => setForm(p => ({ ...p, Observaciones: e.target.value }))}
-                                    rows={3} placeholder="Observaciones opcionales..."
+                                    rows={3} placeholder="Ingresa las observaciones..."
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder:text-textDim resize-none" />
                             </div>
-                            {/* Fotos (solo al crear) */}
-                            {!editingId && (
-                                <div>
-                                    <label className="block text-sm font-semibold text-textMuted mb-1.5">Fotografías</label>
-                                    <input type="file" multiple accept="image/*" onChange={handleFileChange}
-                                        className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-primary/20 file:text-primary" />
-                                    {fotoPreviews.length > 0 && (
-                                        <div className="flex gap-2 mt-3 flex-wrap">
-                                            {fotoPreviews.map((src, i) => (
-                                                <img key={i} src={src} alt={`Preview ${i}`}
-                                                    className="w-16 h-16 object-cover rounded-lg border border-white/10" />
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+                            {/* Fotos */}
+                            <div>
+                                <label className="block text-sm font-semibold text-textMuted mb-1.5">
+                                    Fotografías {editingId && <span className="text-textDim font-normal">(se agregarán a las existentes)</span>}
+                                </label>
+                                <input type="file" multiple accept="image/*" onChange={handleFileChange}
+                                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-primary/20 file:text-primary" />
+                                {fotoPreviews.length > 0 && (
+                                    <div className="flex gap-2 mt-3 flex-wrap">
+                                        {fotoPreviews.map((src, i) => (
+                                            <img key={i} src={src} alt={`Preview ${i}`}
+                                                className="w-16 h-16 object-cover rounded-lg border border-white/10" />
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
                         </div>
                         <div className="flex gap-3 px-6 py-4 border-t border-white/5 flex-shrink-0">
                             <button onClick={() => setShowModal(false)}

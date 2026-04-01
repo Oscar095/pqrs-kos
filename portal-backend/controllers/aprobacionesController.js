@@ -110,11 +110,17 @@ export const createAprobacion = async (req, res) => {
         const { TipoDefectoId, AprobadorId, FechaAprobacion, Observaciones } = req.body;
         const userId = req.user.userId;
 
+        if (!TipoDefectoId) {
+            return res.status(400).json({ message: 'El tipo de defecto es requerido' });
+        }
         if (!AprobadorId) {
             return res.status(400).json({ message: 'El aprobador es requerido' });
         }
         if (!FechaAprobacion) {
             return res.status(400).json({ message: 'La fecha de aprobación es requerida' });
+        }
+        if (!Observaciones?.trim()) {
+            return res.status(400).json({ message: 'Las observaciones son requeridas' });
         }
 
         const pool = await connectDB();
@@ -187,11 +193,17 @@ export const updateAprobacion = async (req, res) => {
             return res.status(403).json({ message: 'No tienes permisos para editar esta aprobación' });
         }
 
+        if (!TipoDefectoId) {
+            return res.status(400).json({ message: 'El tipo de defecto es requerido' });
+        }
         if (!AprobadorId) {
             return res.status(400).json({ message: 'El aprobador es requerido' });
         }
         if (!FechaAprobacion) {
             return res.status(400).json({ message: 'La fecha de aprobación es requerida' });
+        }
+        if (!Observaciones?.trim()) {
+            return res.status(400).json({ message: 'Las observaciones son requeridas' });
         }
 
         await pool.request()
@@ -206,6 +218,33 @@ export const updateAprobacion = async (req, res) => {
                     FechaAprobacion=@FechaAprobacion, Observaciones=@Observaciones, UpdatedAt=GETDATE()
                 WHERE Id=@Id
             `);
+
+        // Upload new photos if provided
+        if (req.files && req.files.length > 0) {
+            const containerClient = getBlobContainerClient();
+            await containerClient.createIfNotExists({ access: 'blob' });
+
+            for (const file of req.files) {
+                const storedName = `aprobaciones/${id}/${crypto.randomUUID()}-${file.originalname}`;
+                const blockBlobClient = containerClient.getBlockBlobClient(storedName);
+
+                await blockBlobClient.uploadData(file.buffer, {
+                    blobHTTPHeaders: { blobContentType: file.mimetype }
+                });
+
+                await pool.request()
+                    .input('AprobacionId', sql.Int, id)
+                    .input('UploadedByUserId', sql.Int, userId)
+                    .input('FileName', sql.NVarChar, file.originalname)
+                    .input('StoredName', sql.NVarChar, storedName)
+                    .input('MimeType', sql.NVarChar, file.mimetype)
+                    .input('FileSize', sql.Int, file.size)
+                    .query(`
+                        INSERT INTO PQRS_AprobacionesAdjuntos (AprobacionId, UploadedByUserId, FileName, StoredName, MimeType, FileSize)
+                        VALUES (@AprobacionId, @UploadedByUserId, @FileName, @StoredName, @MimeType, @FileSize)
+                    `);
+            }
+        }
 
         res.json({ message: 'Aprobación actualizada correctamente' });
     } catch (error) {
