@@ -5,7 +5,7 @@ import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, FileIma
 const API = '/api';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
-const Evidencias = () => {
+const Evidencias = ({ user }) => {
     const [evidencias, setEvidencias] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -342,10 +342,12 @@ const Evidencias = () => {
                                                     className="p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded transition-colors">
                                                     <Pencil className="w-3 h-3" />
                                                 </button>
-                                                <button onClick={() => handleDelete(r)}
-                                                    className="p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded transition-colors">
-                                                    <Trash2 className="w-3 h-3" />
-                                                </button>
+                                                {user?.roleId === 1 && (
+                                                    <button onClick={() => handleDelete(r)}
+                                                        className="p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded transition-colors">
+                                                        <Trash2 className="w-3 h-3" />
+                                                    </button>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -409,10 +411,12 @@ const Evidencias = () => {
                                                 className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
                                                 <Pencil className="w-3.5 h-3.5" />
                                             </button>
-                                            <button onClick={() => handleDelete(r)}
-                                                className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                            </button>
+                                            {user?.roleId === 1 && (
+                                                <button onClick={() => handleDelete(r)}
+                                                    className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>

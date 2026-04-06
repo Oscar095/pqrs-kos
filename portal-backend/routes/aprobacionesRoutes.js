@@ -31,7 +31,7 @@ router.get('/adjuntos/:id/url', getAdjuntoUrl);
 router.get('/', getAprobaciones);
 router.get('/:id', getAprobacionById);
 router.post('/', requireRole([1, 3, 5]), upload.array('fotos', 10), createAprobacion);
-router.put('/:id', requireRole([1, 3]), updateAprobacion);
+router.put('/:id', requireRole([1, 3]), upload.array('fotos', 10), updateAprobacion);
 router.delete('/:id', requireRole([1]), deleteAprobacion);
 
 export default router;
