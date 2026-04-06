@@ -15,8 +15,8 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                 <span className="ml-2 px-2 py-0.5 rounded-full bg-white/5 text-textDim text-xs">{rows.length}</span>
             </h3>
             <button onClick={onAdd}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/20 hover:bg-primary/30 text-primary rounded-xl text-sm font-semibold border border-primary/20 transition-colors">
-                <Plus className="w-3.5 h-3.5" /> Agregar
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-primary/20 hover:bg-primary/30 text-primary rounded-xl text-sm font-semibold border border-primary/20 transition-colors">
+                <Plus className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Agregar</span>
             </button>
         </div>
         <div>
@@ -29,27 +29,31 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
                     {/* Mobile card view */}
                     <div className="sm:hidden divide-y divide-white/[0.04]">
                         {rows.map(row => (
-                            <div key={row.Id} className="px-4 py-3.5">
-                                <div className="flex items-start justify-between gap-3">
+                            <div key={row.Id} className="px-3 py-3">
+                                <div className="flex items-start justify-between gap-2">
                                     <div className="flex-1 min-w-0">
-                                        {columns.map(c => (
-                                            <div key={c.key} className={c.key === columns[0]?.key ? 'mb-1' : 'mb-0.5'}>
+                                        {columns.map((c, idx) => (
+                                            <div key={c.key} className={idx === 0 ? 'mb-1' : 'mb-0.5'}>
                                                 {c.render ? c.render(row) : (
-                                                    c.key === columns[0]?.key
+                                                    idx === 0
                                                         ? <p className="text-sm font-semibold text-white truncate">{row[c.key] ?? '—'}</p>
-                                                        : (row[c.key] ? <p className="text-xs text-textDim truncate">{row[c.key]}</p> : null)
+                                                        : (row[c.key] ? (
+                                                            <p className="text-xs text-textDim truncate">
+                                                                <span className="text-textDim/60">{c.label}: </span>{row[c.key]}
+                                                            </p>
+                                                        ) : null)
                                                 )}
                                             </div>
                                         ))}
                                     </div>
-                                    <div className="flex items-center gap-1 flex-shrink-0">
+                                    <div className="flex items-center gap-0.5 flex-shrink-0">
                                         <button onClick={() => onEdit(row)}
-                                            className="p-2.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
-                                            <Pencil className="w-5 h-5" />
+                                            className="p-2 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Editar">
+                                            <Pencil className="w-4.5 h-4.5" />
                                         </button>
                                         <button onClick={() => onDelete(row)}
-                                            className="p-2.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
-                                            <Trash2 className="w-5 h-5" />
+                                            className="p-2 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                            <Trash2 className="w-4.5 h-4.5" />
                                         </button>
                                     </div>
                                 </div>
@@ -326,31 +330,35 @@ const Motivos = () => {
                                         </div>
                                     </div>
                                     {open && (
-                                        <div className="bg-black/10 border-t border-white/5 px-4 sm:px-12 py-2">
+                                        <div className="bg-black/10 border-t border-white/5 px-3 sm:px-12 py-2">
                                             <div className="flex items-center justify-between mb-2">
                                                 <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Detalles</span>
                                                 <button onClick={() => { setForm({ Nombre: '', MotivoMaestroId: m.Id }); setModal('add'); setModalType('detalle'); }}
                                                     className="flex items-center gap-1 px-2.5 py-1 bg-secondary/10 hover:bg-secondary/20 text-secondary rounded-lg text-xs font-semibold border border-secondary/20 transition-colors">
-                                                    <Plus className="w-3 h-3" /> Agregar detalle
+                                                    <Plus className="w-3 h-3" /> <span className="hidden sm:inline">Agregar detalle</span><span className="sm:hidden">Agregar</span>
                                                 </button>
                                             </div>
                                             {subs.length === 0 ? (
                                                 <p className="text-xs text-textDim italic py-1">Sin detalles.</p>
-                                            ) : subs.map(d => (
-                                                <div key={d.Id} className="flex items-center justify-between py-1.5">
-                                                    <span className="text-sm text-textMuted">• {d.Nombre}</span>
-                                                    <div className="flex items-center gap-1.5">
-                                                        <button onClick={() => { setForm({ Nombre: d.Nombre, MotivoMaestroId: d.MotivoMaestroId }); setModal(d.Id); setModalType('detalle'); }}
-                                                            className="p-2 sm:p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
-                                                            <Pencil className="w-4 sm:w-3 h-4 sm:h-3" />
-                                                        </button>
-                                                        <button onClick={() => removeDetalle(d)}
-                                                            className="p-2 sm:p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
-                                                            <Trash2 className="w-4 sm:w-3 h-4 sm:h-3" />
-                                                        </button>
-                                                    </div>
+                                            ) : (
+                                                <div className="divide-y divide-white/[0.04]">
+                                                    {subs.map(d => (
+                                                        <div key={d.Id} className="flex items-center justify-between py-2 sm:py-1.5">
+                                                            <span className="text-xs sm:text-sm text-textMuted truncate mr-2">• {d.Nombre}</span>
+                                                            <div className="flex items-center gap-0.5 flex-shrink-0">
+                                                                <button onClick={() => { setForm({ Nombre: d.Nombre, MotivoMaestroId: d.MotivoMaestroId }); setModal(d.Id); setModalType('detalle'); }}
+                                                                    className="p-2 sm:p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                                                                    <Pencil className="w-4 sm:w-3 h-4 sm:h-3" />
+                                                                </button>
+                                                                <button onClick={() => removeDetalle(d)}
+                                                                    className="p-2 sm:p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors">
+                                                                    <Trash2 className="w-4 sm:w-3 h-4 sm:h-3" />
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    ))}
                                                 </div>
-                                            ))}
+                                            )}
                                         </div>
                                     )}
                                 </div>
@@ -600,7 +608,7 @@ const Configuracion = () => {
                     const Icon = t.icon;
                     return (
                         <button key={t.key} onClick={() => setTab(t.key)}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all border whitespace-nowrap flex-shrink-0 ${
+                            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border whitespace-nowrap flex-shrink-0 ${
                                 tab === t.key
                                     ? 'bg-primary/20 text-primary border-primary/30'
                                     : 'bg-white/5 text-textDim border-white/10 hover:bg-white/10'

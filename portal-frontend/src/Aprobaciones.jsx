@@ -97,8 +97,11 @@ const Aprobaciones = () => {
     };
 
     const handleSave = async () => {
+        if (!form.TipoDefectoId) return alert('Selecciona el tipo de defecto');
         if (!form.AprobadorId) return alert('Selecciona quién aprobó');
         if (!form.FechaAprobacion) return alert('La fecha de aprobación es requerida');
+        if (!form.Observaciones?.trim()) return alert('Las observaciones son requeridas');
+        if (!editingId && fotos.length === 0) return alert('Debes adjuntar al menos una fotografía');
         setSaving(true);
         try {
             if (editingId) {
@@ -273,7 +276,7 @@ const Aprobaciones = () => {
                         <div className="flex-1 overflow-y-auto p-6 space-y-4">
                             {/* Tipo de Defecto */}
                             <div>
-                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Tipo de Defecto</label>
+                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Tipo de Defecto <span className="text-red-400">*</span></label>
                                 <select value={form.TipoDefectoId} onChange={e => setForm(p => ({ ...p, TipoDefectoId: e.target.value }))}
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm"
                                     style={{ background: '#1e2d3d' }}>
@@ -304,16 +307,16 @@ const Aprobaciones = () => {
                             </div>
                             {/* Observaciones */}
                             <div>
-                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Observaciones</label>
+                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Observaciones <span className="text-red-400">*</span></label>
                                 <textarea value={form.Observaciones}
                                     onChange={e => setForm(p => ({ ...p, Observaciones: e.target.value }))}
-                                    rows={3} placeholder="Observaciones opcionales..."
+                                    rows={3} placeholder="Describe las observaciones del defecto..."
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder:text-textDim resize-none" />
                             </div>
                             {/* Fotos (solo al crear) */}
                             {!editingId && (
                                 <div>
-                                    <label className="block text-sm font-semibold text-textMuted mb-1.5">Fotografías</label>
+                                    <label className="block text-sm font-semibold text-textMuted mb-1.5">Fotografías <span className="text-red-400">*</span></label>
                                     <input type="file" multiple accept="image/*" onChange={handleFileChange}
                                         className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-primary/20 file:text-primary" />
                                     {fotoPreviews.length > 0 && (
