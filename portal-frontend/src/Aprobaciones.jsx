@@ -101,6 +101,7 @@ const Aprobaciones = ({ user }) => {
         if (!form.AprobadorId) return alert('Selecciona quién aprobó');
         if (!form.FechaAprobacion) return alert('La fecha de aprobación es requerida');
         if (!form.Observaciones?.trim()) return alert('Las observaciones son requeridas');
+        if (!editingId && fotos.length === 0) return alert('Debes adjuntar al menos una fotografía');
         setSaving(true);
         try {
             if (editingId) {
@@ -325,7 +326,7 @@ const Aprobaciones = ({ user }) => {
                             {/* Fotos */}
                             <div>
                                 <label className="block text-sm font-semibold text-textMuted mb-1.5">
-                                    Fotografías {editingId && <span className="text-textDim font-normal">(se agregarán a las existentes)</span>}
+                                    Fotografías {!editingId && <span className="text-red-400">*</span>}{editingId && <span className="text-textDim font-normal">(se agregarán a las existentes)</span>}
                                 </label>
                                 <input type="file" multiple accept="image/*" onChange={handleFileChange}
                                     className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-primary/20 file:text-primary" />
