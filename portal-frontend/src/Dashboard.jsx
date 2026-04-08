@@ -13,6 +13,7 @@ import UsersAdmin from './UsersAdmin';
 import Configuracion from './Configuracion';
 import Aprobaciones from './Aprobaciones';
 import Evidencias from './Evidencias';
+import PlanesDeAccion from './PlanesDeAccion';
 import BottomNav from './BottomNav';
 
 const API = '/api';
@@ -676,15 +677,7 @@ const Dashboard = ({ user, onLogout }) => {
 
                     {activeTab === 'evidencias' && <Evidencias user={user} />}
 
-                    {activeTab === 'analisis' && (
-                        <div className="flex flex-col items-center justify-center py-24 text-center">
-                            <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-4">
-                                <LineChart className="w-8 h-8 text-primary" />
-                            </div>
-                            <h3 className="text-xl font-bold text-white mb-2">Módulo de Análisis</h3>
-                            <p className="text-textDim text-sm max-w-sm">Este módulo está en construcción. Próximamente disponible.</p>
-                        </div>
-                    )}
+                    {activeTab === 'analisis' && <PlanesDeAccion user={user} />}
                 </div>
             </main>
 
