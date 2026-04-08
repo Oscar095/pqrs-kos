@@ -25,6 +25,7 @@ import configuracionRoutes from './routes/configuracionRoutes.js';
 import siesaRoutes from './routes/siesaRoutes.js';
 import aprobacionesRoutes from './routes/aprobacionesRoutes.js';
 import evidenciasRoutes from './routes/evidenciasRoutes.js';
+import planesAccionRoutes from './routes/planesAccionRoutes.js';
 
 // Health check + deployment diagnostics
 app.get('/api/health', (req, res) => {
@@ -52,6 +53,7 @@ app.use('/api/configuracion', configuracionRoutes);
 app.use('/api/siesa', siesaRoutes);
 app.use('/api/aprobaciones', aprobacionesRoutes);
 app.use('/api/evidencias', evidenciasRoutes);
+app.use('/api/planes-accion', planesAccionRoutes);
 
 // Serve React frontend static files
 const publicDir = join(__dirname, 'public');

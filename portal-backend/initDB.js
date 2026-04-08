@@ -295,6 +295,26 @@ export const initTables = async () => {
       ALTER TABLE PQRS_Aprobaciones ALTER COLUMN AprobadoPorUserId INT NULL;
     `);
 
+    // Create PQRS_PlanesAccion Table (Action Plans linked to tickets)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_PlanesAccion' AND xtype='U')
+      CREATE TABLE PQRS_PlanesAccion (
+        Id                INT PRIMARY KEY IDENTITY(1,1),
+        TicketId          INT NOT NULL FOREIGN KEY REFERENCES PQRS_Tickets(Id),
+        Que               NVARCHAR(500) NOT NULL,
+        Quien             NVARCHAR(200) NOT NULL,
+        FechaCreacion     DATETIME DEFAULT GETDATE(),
+        FechaCompromiso   DATE NOT NULL,
+        FechaCierreReal   DATE NULL,
+        Observaciones     NVARCHAR(MAX) NULL,
+        Estado            NVARCHAR(50) DEFAULT 'Pendiente',
+        CreatedByUserId   INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        IsActive          BIT DEFAULT 1,
+        CreatedAt         DATETIME DEFAULT GETDATE(),
+        UpdatedAt         DATETIME DEFAULT GETDATE()
+      );
+    `);
+
     console.log('Database schema initialization complete.');
 };
 
