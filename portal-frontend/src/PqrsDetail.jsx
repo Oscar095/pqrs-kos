@@ -35,6 +35,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const [planForm, setPlanForm] = useState({ Que: '', Quien: '', FechaCompromiso: '', Observaciones: '' });
     const [savingPlan, setSavingPlan] = useState(false);
     const [showPlanesList, setShowPlanesList] = useState(false);
+    const [aprobadores, setAprobadores] = useState([]);
     const canEditPlanes = [1, 2, 3].includes(user.roleId);
 
     // Group attachments by HistoryId
@@ -49,6 +50,12 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     }, [attachments]);
 
     useEffect(() => { fetchDetail(); }, [ticketId]);
+
+    useEffect(() => {
+        axios.get(`${API}/configuracion/aprobadores`, { headers: authHdr() })
+            .then(res => setAprobadores(res.data.filter(a => a.IsActive)))
+            .catch(() => {});
+    }, []);
 
     // Load SAS URLs for image attachments via batch endpoint
     useEffect(() => {
@@ -687,14 +694,18 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-textMuted mb-1.5">Quién <span className="text-red-400">*</span></label>
-                                <input
-                                    type="text"
+                                <label className="block text-xs font-semibold text-textMuted mb-1.5">Quién (Responsable) <span className="text-red-400">*</span></label>
+                                <select
                                     value={planForm.Quien}
                                     onChange={e => setPlanForm(prev => ({ ...prev, Quien: e.target.value }))}
-                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
-                                    placeholder="Responsable de la acción..."
-                                />
+                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                    style={{ background: '#1e2d3d' }}
+                                >
+                                    <option value="" style={{ background: '#1e2d3d' }}>— Seleccionar responsable —</option>
+                                    {aprobadores.map(a => (
+                                        <option key={a.Id} value={a.Nombre} style={{ background: '#1e2d3d' }}>{a.Nombre}{a.Cargo ? ` — ${a.Cargo}` : ''}</option>
+                                    ))}
+                                </select>
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-textMuted mb-1.5">Fecha Compromiso <span className="text-red-400">*</span></label>
