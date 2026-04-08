@@ -295,12 +295,12 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 <h3 className="text-[10px] font-bold text-textDim uppercase tracking-widest mb-3 flex items-center gap-2">
                                     <Tag className="w-3 h-3" /> Motivo Detalle
                                 </h3>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-col gap-2">
                                     <select
                                         value={motivoDetalleId}
                                         onChange={e => setMotivoDetalleId(e.target.value)}
                                         disabled={savingMotivo}
-                                        className="flex-1 px-3 py-2.5 border border-white/10 rounded-xl text-sm text-white"
+                                        className="w-full px-3 py-2.5 border border-white/10 rounded-xl text-sm text-white truncate"
                                         style={{ background: '#1e2d3d' }}
                                     >
                                         <option value="" style={{ background: '#1e2d3d' }}>— Sin asignar —</option>
@@ -313,9 +313,9 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                     <button
                                         onClick={handleSaveMotivo}
                                         disabled={savingMotivo || String(motivoDetalleId) === String(ticket?.MotivoDetalleId || '')}
-                                        className="px-3 py-2.5 bg-primary/20 hover:bg-primary/30 text-primary rounded-xl text-sm font-semibold disabled:opacity-40 transition-colors border border-primary/20"
+                                        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-gradient-to-r from-primary to-primary-dark text-white rounded-xl text-sm font-semibold disabled:opacity-40 transition-all hover:shadow-glow-blue border border-primary/20"
                                     >
-                                        OK
+                                        <CheckCircle2 className="w-4 h-4" /> Guardar Motivo
                                     </button>
                                 </div>
                             </div>
