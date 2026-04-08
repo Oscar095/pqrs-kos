@@ -30,6 +30,7 @@ const PlanesDeAccion = ({ user }) => {
     const [saving, setSaving] = useState(false);
 
     const [tickets, setTickets] = useState([]);
+    const [aprobadores, setAprobadores] = useState([]);
     const [form, setForm] = useState({
         TicketId: '', Que: '', Quien: '', FechaCompromiso: '',
         FechaCierreReal: '', Observaciones: '', Estado: 'Pendiente'
@@ -60,7 +61,14 @@ const PlanesDeAccion = ({ user }) => {
         } catch (e) { console.error(e); }
     };
 
-    useEffect(() => { loadTickets(); }, []);
+    const loadAprobadores = async () => {
+        try {
+            const res = await axios.get(`${API}/configuracion/aprobadores`, { headers: authHeaders() });
+            setAprobadores(res.data.filter(a => a.IsActive));
+        } catch (e) { console.error(e); }
+    };
+
+    useEffect(() => { loadTickets(); loadAprobadores(); }, []);
     useEffect(() => { loadPlanes(); }, [search, filterEstado, filterTipo, orden]);
 
     const openCreate = () => {
@@ -377,10 +385,14 @@ const PlanesDeAccion = ({ user }) => {
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder:text-textDim resize-none" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Quien (Responsable) <span className="text-red-400">*</span></label>
-                                <input type="text" value={form.Quien} onChange={e => setForm(p => ({ ...p, Quien: e.target.value }))}
-                                    placeholder="Nombre del responsable"
-                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder:text-textDim" />
+                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Quién (Responsable) <span className="text-red-400">*</span></label>
+                                <select value={form.Quien} onChange={e => setForm(p => ({ ...p, Quien: e.target.value }))}
+                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm" style={selectStyle}>
+                                    <option value="" style={selectStyle}>— Seleccionar responsable —</option>
+                                    {aprobadores.map(a => (
+                                        <option key={a.Id} value={a.Nombre} style={selectStyle}>{a.Nombre}{a.Cargo ? ` — ${a.Cargo}` : ''}</option>
+                                    ))}
+                                </select>
                             </div>
                             <div>
                                 <label className="block text-sm font-semibold text-textMuted mb-1.5">Fecha Compromiso <span className="text-red-400">*</span></label>
