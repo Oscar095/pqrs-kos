@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
-import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2 } from 'lucide-react';
+import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil } from 'lucide-react';
 
 const API = '/api';
 const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -38,6 +38,12 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const [aprobadores, setAprobadores] = useState([]);
     const canEditPlanes = [1, 2, 3].includes(user.roleId);
     const canDeleteHistory = user?.roleId === 1 || user?.modules?.includes('eliminar_historial');
+    const canEditPqrs = user?.roleId === 1 || user?.modules?.includes('editar_pqrs');
+
+    // Edit PQRS info
+    const [showEditModal, setShowEditModal] = useState(false);
+    const [editForm, setEditForm] = useState({ Titulo: '', Descripcion: '', Prioridad: 'Media', Cliente_Nombre: '', NumeroFactura: '', AreaDetecta: '', OrdenProduccion: '' });
+    const [savingEdit, setSavingEdit] = useState(false);
 
     // Group attachments by HistoryId
     const attachmentsByHistoryId = useMemo(() => {
@@ -154,6 +160,32 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
         } catch (e) { alert(e.response?.data?.message || 'Error al eliminar el adjunto'); }
     };
 
+    const openEditModal = () => {
+        setEditForm({
+            Titulo: ticket.Titulo || '',
+            Descripcion: ticket.Descripcion || '',
+            Prioridad: ticket.Prioridad || 'Media',
+            Cliente_Nombre: ticket.Cliente_Nombre || '',
+            NumeroFactura: ticket.NumeroFactura || '',
+            AreaDetecta: ticket.AreaDetecta || '',
+            OrdenProduccion: ticket.OrdenProduccion || '',
+        });
+        setShowEditModal(true);
+    };
+
+    const handleSaveEdit = async () => {
+        if (!editForm.Titulo.trim()) return alert('El título es requerido');
+        if (!editForm.Descripcion.trim()) return alert('La descripción es requerida');
+        setSavingEdit(true);
+        try {
+            await axios.put(`${API}/pqrs/${ticketId}/info`, editForm, { headers: authHdr() });
+            setShowEditModal(false);
+            fetchDetail();
+            if (onUpdate) onUpdate();
+        } catch (e) { alert(e.response?.data?.message || 'Error al actualizar la información'); }
+        finally { setSavingEdit(false); }
+    };
+
     const handleAddComment = async (e) => {
         e.preventDefault();
         if (!newComment.trim() && commentFiles.length === 0) return;
@@ -261,9 +293,16 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                             </span>
                         </p>
                     </div>
-                    <button onClick={onClose} className="p-2 text-textDim hover:bg-slaDanger/10 hover:text-red-400 rounded-xl transition-colors flex-shrink-0">
-                        <X className="w-5 h-5" />
-                    </button>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                        {canEditPqrs && (
+                            <button onClick={openEditModal} className="p-2 text-textDim hover:bg-primary/10 hover:text-primary rounded-xl transition-colors" title="Editar información">
+                                <Pencil className="w-4 h-4" />
+                            </button>
+                        )}
+                        <button onClick={onClose} className="p-2 text-textDim hover:bg-slaDanger/10 hover:text-red-400 rounded-xl transition-colors">
+                            <X className="w-5 h-5" />
+                        </button>
+                    </div>
                 </div>
 
                 {/* Content */}
@@ -703,6 +742,115 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                         className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
                         onClick={e => e.stopPropagation()}
                     />
+                </div>
+            )}
+
+            {/* Modal Editar Información PQRS */}
+            {showEditModal && (
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4" onClick={() => setShowEditModal(false)}>
+                    <div className="glass border border-white/10 rounded-2xl w-full max-w-lg max-h-[95vh] flex flex-col" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between p-4 border-b border-white/5 flex-shrink-0">
+                            <h3 className="text-base font-bold text-white flex items-center gap-2">
+                                <Pencil className="w-4 h-4 text-primary" /> Editar Información PQRS
+                            </h3>
+                            <button onClick={() => setShowEditModal(false)} className="p-1.5 text-textDim hover:text-white hover:bg-white/10 rounded-lg transition-colors">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                            <div>
+                                <label className="block text-xs font-semibold text-textMuted mb-1.5">Título <span className="text-red-400">*</span></label>
+                                <input
+                                    type="text"
+                                    value={editForm.Titulo}
+                                    onChange={e => setEditForm(p => ({ ...p, Titulo: e.target.value }))}
+                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                    placeholder="Título de la PQRS"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-textMuted mb-1.5">Descripción <span className="text-red-400">*</span></label>
+                                <textarea
+                                    value={editForm.Descripcion}
+                                    onChange={e => setEditForm(p => ({ ...p, Descripcion: e.target.value }))}
+                                    rows={4}
+                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all resize-none"
+                                    placeholder="Describe el problema..."
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-textMuted mb-1.5">Prioridad <span className="text-red-400">*</span></label>
+                                <select
+                                    value={editForm.Prioridad}
+                                    onChange={e => setEditForm(p => ({ ...p, Prioridad: e.target.value }))}
+                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white"
+                                    style={{ background: '#1e2d3d' }}
+                                >
+                                    <option value="Alta" style={{ background: '#1e2d3d' }}>Alta</option>
+                                    <option value="Media" style={{ background: '#1e2d3d' }}>Media</option>
+                                    <option value="Baja" style={{ background: '#1e2d3d' }}>Baja</option>
+                                </select>
+                            </div>
+                            {ticket.Tipo === 'Externa' && (
+                                <>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-textMuted mb-1.5">Razón Social</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.Cliente_Nombre}
+                                            onChange={e => setEditForm(p => ({ ...p, Cliente_Nombre: e.target.value }))}
+                                            className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                            placeholder="Nombre del cliente"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-textMuted mb-1.5">Número de Factura</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.NumeroFactura}
+                                            onChange={e => setEditForm(p => ({ ...p, NumeroFactura: e.target.value }))}
+                                            className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                            placeholder="Número de factura"
+                                        />
+                                    </div>
+                                </>
+                            )}
+                            {ticket.Tipo === 'Interna' && (
+                                <>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-textMuted mb-1.5">Área que Detecta</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.AreaDetecta}
+                                            onChange={e => setEditForm(p => ({ ...p, AreaDetecta: e.target.value }))}
+                                            className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                            placeholder="Área que detectó"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-textMuted mb-1.5">Orden de Producción</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.OrdenProduccion}
+                                            onChange={e => setEditForm(p => ({ ...p, OrdenProduccion: e.target.value }))}
+                                            className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                            placeholder="Orden de producción"
+                                        />
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                        <div className="flex justify-end gap-2 p-4 border-t border-white/5 flex-shrink-0">
+                            <button onClick={() => setShowEditModal(false)} className="px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
+                                Cancelar
+                            </button>
+                            <button onClick={handleSaveEdit} disabled={savingEdit}
+                                className="px-4 py-2.5 bg-gradient-to-r from-primary to-primary-dark text-white rounded-xl text-sm font-semibold transition-all hover:shadow-glow-blue disabled:opacity-40 flex items-center gap-2">
+                                {savingEdit ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : <Save className="w-4 h-4" />}
+                                Guardar Cambios
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 
