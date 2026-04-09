@@ -447,6 +447,66 @@ export const deleteHistoryRecord = async (req, res) => {
     }
 };
 
+export const updatePqrsInfo = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const userId = req.user.userId;
+        const userModules = req.user.modules || [];
+
+        if (req.user.roleId !== 1 && !userModules.includes('editar_pqrs')) {
+            return res.status(403).json({ message: 'No tienes permisos para editar la información de la PQRS.' });
+        }
+
+        const { Titulo, Descripcion, Prioridad, Cliente_Nombre, NumeroFactura, AreaDetecta, OrdenProduccion } = req.body;
+
+        if (!Titulo || !Titulo.trim()) return res.status(400).json({ message: 'El título es obligatorio.' });
+        if (!Descripcion || !Descripcion.trim()) return res.status(400).json({ message: 'La descripción es obligatoria.' });
+        if (!['Alta', 'Media', 'Baja'].includes(Prioridad)) return res.status(400).json({ message: 'Prioridad inválida.' });
+
+        const pool = await connectDB();
+
+        const check = await pool.request().input('Id', sql.INT, id).query('SELECT Id FROM PQRS_Tickets WHERE Id = @Id');
+        if (check.recordset.length === 0) return res.status(404).json({ message: 'Ticket no encontrado.' });
+
+        await pool.request()
+            .input('Id', sql.INT, id)
+            .input('Titulo', sql.NVARCHAR, Titulo)
+            .input('Descripcion', sql.NVARCHAR, Descripcion)
+            .input('Prioridad', sql.NVARCHAR, Prioridad)
+            .input('Cliente_Nombre', sql.NVARCHAR, Cliente_Nombre || null)
+            .input('NumeroFactura', sql.NVARCHAR, NumeroFactura || null)
+            .input('AreaDetecta', sql.NVARCHAR, AreaDetecta || null)
+            .input('OrdenProduccion', sql.NVARCHAR, OrdenProduccion || null)
+            .query(`
+                UPDATE PQRS_Tickets
+                SET Titulo = @Titulo,
+                    Descripcion = @Descripcion,
+                    Prioridad = @Prioridad,
+                    Cliente_Nombre = @Cliente_Nombre,
+                    NumeroFactura = @NumeroFactura,
+                    AreaDetecta = @AreaDetecta,
+                    OrdenProduccion = @OrdenProduccion,
+                    UpdatedAt = GETDATE()
+                WHERE Id = @Id
+            `);
+
+        await pool.request()
+            .input('TicketId', sql.INT, id)
+            .input('UserId', sql.INT, userId)
+            .input('ActionType', sql.NVARCHAR, 'Edición')
+            .input('Comment', sql.NVARCHAR, 'Información de la PQRS actualizada.')
+            .query(`
+                INSERT INTO PQRS_History (TicketId, UserId, ActionType, Comment)
+                VALUES (@TicketId, @UserId, @ActionType, @Comment)
+            `);
+
+        res.json({ message: 'Información actualizada correctamente.' });
+    } catch (error) {
+        console.error('Error updating PQRS info:', error);
+        res.status(500).json({ message: 'Error al actualizar la información.' });
+    }
+};
+
 export const deleteAttachment = async (req, res) => {
     try {
         const { attachmentId } = req.params;

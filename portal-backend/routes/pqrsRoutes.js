@@ -1,6 +1,6 @@
 import express from 'express';
 import multer from 'multer';
-import { createPqrs, getPqrsList, getPqrsById, updatePqrsStatus, updateMotivoDetalle, addComment, getAttachmentUrl, getAttachmentUrls, deleteHistoryRecord, deleteAttachment } from '../controllers/pqrsController.js';
+import { createPqrs, getPqrsList, getPqrsById, updatePqrsStatus, updateMotivoDetalle, addComment, getAttachmentUrl, getAttachmentUrls, deleteHistoryRecord, deleteAttachment, updatePqrsInfo } from '../controllers/pqrsController.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -41,6 +41,7 @@ router.get('/', getPqrsList);
 router.get('/:id', getPqrsById);
 router.put('/:id/status', requireRole([1, 2, 3]), updatePqrsStatus);
 router.put('/:id/motivo', requireRole([1, 2, 3]), updateMotivoDetalle);
+router.put('/:id/info', updatePqrsInfo);
 router.post('/:id/comment', requireRole([1, 2, 3, 5]), upload.array('attachments', 5), addComment);
 
 export default router;
