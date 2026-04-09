@@ -390,3 +390,97 @@ export const getAttachmentUrl = async (req, res) => {
         res.status(500).json({ message: 'Error al obtener el adjunto' });
     }
 };
+
+export const deleteHistoryRecord = async (req, res) => {
+    try {
+        const { historyId } = req.params;
+        const userModules = req.user.modules || [];
+        if (req.user.roleId !== 1 && !userModules.includes('eliminar_historial')) {
+            return res.status(403).json({ message: 'No tienes permisos para eliminar registros del historial.' });
+        }
+
+        const pool = await connectDB();
+
+        // Validate record exists and is a deletable type
+        const record = await pool.request()
+            .input('Id', sql.INT, historyId)
+            .query('SELECT Id, ActionType FROM PQRS_History WHERE Id = @Id');
+
+        if (record.recordset.length === 0) {
+            return res.status(404).json({ message: 'Registro no encontrado.' });
+        }
+        if (record.recordset[0].ActionType !== 'Comentario') {
+            return res.status(400).json({ message: 'Solo se pueden eliminar registros de tipo Comentario.' });
+        }
+
+        // Get associated attachments to delete from Azure
+        const attachments = await pool.request()
+            .input('HistoryId', sql.INT, historyId)
+            .query('SELECT StoredName FROM PQRS_Attachments WHERE HistoryId = @HistoryId');
+
+        // Delete blobs from Azure
+        if (attachments.recordset.length > 0) {
+            const containerClient = getBlobContainerClient();
+            for (const att of attachments.recordset) {
+                try {
+                    await containerClient.getBlockBlobClient(att.StoredName).deleteIfExists();
+                } catch (e) {
+                    console.error('Error deleting blob:', att.StoredName, e);
+                }
+            }
+        }
+
+        // Delete attachments from DB
+        await pool.request()
+            .input('HistoryId', sql.INT, historyId)
+            .query('DELETE FROM PQRS_Attachments WHERE HistoryId = @HistoryId');
+
+        // Delete history record
+        await pool.request()
+            .input('Id', sql.INT, historyId)
+            .query('DELETE FROM PQRS_History WHERE Id = @Id');
+
+        res.json({ message: 'Registro eliminado correctamente.' });
+    } catch (error) {
+        console.error('Error deleting history record:', error);
+        res.status(500).json({ message: 'Error al eliminar el registro.' });
+    }
+};
+
+export const deleteAttachment = async (req, res) => {
+    try {
+        const { attachmentId } = req.params;
+        const userModules = req.user.modules || [];
+        if (req.user.roleId !== 1 && !userModules.includes('eliminar_historial')) {
+            return res.status(403).json({ message: 'No tienes permisos para eliminar adjuntos.' });
+        }
+
+        const pool = await connectDB();
+
+        const result = await pool.request()
+            .input('Id', sql.INT, attachmentId)
+            .query('SELECT StoredName FROM PQRS_Attachments WHERE Id = @Id');
+
+        if (result.recordset.length === 0) {
+            return res.status(404).json({ message: 'Adjunto no encontrado.' });
+        }
+
+        // Delete blob from Azure
+        const containerClient = getBlobContainerClient();
+        try {
+            await containerClient.getBlockBlobClient(result.recordset[0].StoredName).deleteIfExists();
+        } catch (e) {
+            console.error('Error deleting blob:', result.recordset[0].StoredName, e);
+        }
+
+        // Delete from DB
+        await pool.request()
+            .input('Id', sql.INT, attachmentId)
+            .query('DELETE FROM PQRS_Attachments WHERE Id = @Id');
+
+        res.json({ message: 'Adjunto eliminado correctamente.' });
+    } catch (error) {
+        console.error('Error deleting attachment:', error);
+        res.status(500).json({ message: 'Error al eliminar el adjunto.' });
+    }
+};

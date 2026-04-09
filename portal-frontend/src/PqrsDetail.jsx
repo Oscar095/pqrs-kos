@@ -37,6 +37,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const [showPlanesList, setShowPlanesList] = useState(false);
     const [aprobadores, setAprobadores] = useState([]);
     const canEditPlanes = [1, 2, 3].includes(user.roleId);
+    const canDeleteHistory = user?.roleId === 1 || user?.modules?.includes('eliminar_historial');
 
     // Group attachments by HistoryId
     const attachmentsByHistoryId = useMemo(() => {
@@ -135,6 +136,22 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
             fetchDetail();
         } catch (e) { alert(e.response?.data?.message || 'Error al crear plan'); }
         finally { setSavingPlan(false); }
+    };
+
+    const handleDeleteHistory = async (historyId) => {
+        if (!confirm('¿Estás seguro de eliminar este registro y todos sus adjuntos?')) return;
+        try {
+            await axios.delete(`${API}/pqrs/history/${historyId}`, { headers: authHdr() });
+            fetchDetail();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar el registro'); }
+    };
+
+    const handleDeleteAttachment = async (attachmentId) => {
+        if (!confirm('¿Estás seguro de eliminar este archivo?')) return;
+        try {
+            await axios.delete(`${API}/pqrs/attachments/${attachmentId}`, { headers: authHdr() });
+            fetchDetail();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar el adjunto'); }
     };
 
     const handleAddComment = async (e) => {
@@ -464,7 +481,16 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                                 <div className="glass border border-white/5 p-3 md:p-4 rounded-xl">
                                                     <div className="flex justify-between items-start mb-1 sm:mb-1.5 gap-2">
                                                         <span className="font-semibold text-xs sm:text-sm text-white truncate">{record.UserName}</span>
-                                                        <span className="text-[10px] sm:text-[11px] text-textDim flex-shrink-0">{new Date(record.CreatedAt).toLocaleDateString()}<span className="hidden sm:inline"> {new Date(record.CreatedAt).toLocaleTimeString()}</span></span>
+                                                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                            <span className="text-[10px] sm:text-[11px] text-textDim">{new Date(record.CreatedAt).toLocaleDateString()}<span className="hidden sm:inline"> {new Date(record.CreatedAt).toLocaleTimeString()}</span></span>
+                                                            {canDeleteHistory && record.ActionType === 'Comentario' && (
+                                                                <button onClick={() => handleDeleteHistory(record.Id)}
+                                                                    className="p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors"
+                                                                    title="Eliminar registro">
+                                                                    <Trash2 className="w-3 h-3" />
+                                                                </button>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                     <span className="text-[9px] sm:text-[10px] font-bold text-primary uppercase tracking-widest mb-1 sm:mb-1.5 block">
                                                         {record.ActionType}
@@ -487,28 +513,38 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                                             </div>
                                                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                                                 {imageAttachments.map(att => (
-                                                                    <button
-                                                                        key={att.Id}
-                                                                        onClick={() => attachmentUrls[att.Id] && setLightboxUrl(attachmentUrls[att.Id])}
-                                                                        className="group relative aspect-video bg-white/5 border border-white/10 rounded-lg overflow-hidden hover:border-primary/30 transition-colors cursor-pointer"
-                                                                        title={att.FileName}
-                                                                    >
-                                                                        {attachmentUrls[att.Id] ? (
-                                                                            <img
-                                                                                src={attachmentUrls[att.Id]}
-                                                                                alt={att.FileName}
-                                                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                                                                                onError={(e) => { e.target.style.display = 'none'; }}
-                                                                            />
-                                                                        ) : (
-                                                                            <div className="flex items-center justify-center h-full">
-                                                                                <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
-                                                                            </div>
+                                                                    <div key={att.Id} className="group relative aspect-video bg-white/5 border border-white/10 rounded-lg overflow-hidden hover:border-primary/30 transition-colors cursor-pointer">
+                                                                        <button
+                                                                            onClick={() => attachmentUrls[att.Id] && setLightboxUrl(attachmentUrls[att.Id])}
+                                                                            className="w-full h-full"
+                                                                            title={att.FileName}
+                                                                        >
+                                                                            {attachmentUrls[att.Id] ? (
+                                                                                <img
+                                                                                    src={attachmentUrls[att.Id]}
+                                                                                    alt={att.FileName}
+                                                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                                                                    onError={(e) => { e.target.style.display = 'none'; }}
+                                                                                />
+                                                                            ) : (
+                                                                                <div className="flex items-center justify-center h-full">
+                                                                                    <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
+                                                                                </div>
+                                                                            )}
+                                                                        </button>
+                                                                        {canDeleteHistory && (
+                                                                            <button
+                                                                                onClick={(e) => { e.stopPropagation(); handleDeleteAttachment(att.Id); }}
+                                                                                className="absolute top-1 right-1 p-1 bg-black/60 hover:bg-red-500/80 text-white/70 hover:text-white rounded-md transition-colors opacity-0 group-hover:opacity-100 z-10"
+                                                                                title="Eliminar imagen"
+                                                                            >
+                                                                                <Trash2 className="w-2.5 h-2.5" />
+                                                                            </button>
                                                                         )}
                                                                         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                                                             <p className="text-[9px] text-white truncate">{att.FileName}</p>
                                                                         </div>
-                                                                    </button>
+                                                                    </div>
                                                                 ))}
                                                             </div>
                                                         </div>
@@ -518,7 +554,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                                     {fileAttachments.length > 0 && (
                                                         <div className="mt-3 space-y-1.5">
                                                             {fileAttachments.map(att => (
-                                                                <InlineAttachmentItem key={att.Id} att={att} />
+                                                                <InlineAttachmentItem key={att.Id} att={att} onDelete={canDeleteHistory ? () => handleDeleteAttachment(att.Id) : null} />
                                                             ))}
                                                         </div>
                                                     )}
@@ -575,7 +611,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
 
                                                 {/* Unlinked files */}
                                                 {attachmentsByHistoryId['unlinked'].filter(a => !isImage(a.MimeType)).map(att => (
-                                                    <InlineAttachmentItem key={att.Id} att={att} />
+                                                    <InlineAttachmentItem key={att.Id} att={att} onDelete={canDeleteHistory ? () => handleDeleteAttachment(att.Id) : null} />
                                                 ))}
                                             </div>
                                         </div>
@@ -814,7 +850,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     );
 };
 
-const InlineAttachmentItem = ({ att }) => {
+const InlineAttachmentItem = ({ att, onDelete }) => {
     const [downloading, setDownloading] = useState(false);
 
     const handleDownload = async () => {
@@ -849,17 +885,28 @@ const InlineAttachmentItem = ({ att }) => {
                     </p>
                 </div>
             </div>
-            <button
-                onClick={handleDownload}
-                disabled={downloading}
-                className="p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors flex-shrink-0 disabled:opacity-40"
-                title="Descargar"
-            >
-                {downloading
-                    ? <div className="w-3 h-3 border border-primary/30 border-t-primary rounded-full animate-spin"></div>
-                    : <Download className="w-3 h-3" />
-                }
-            </button>
+            <div className="flex items-center gap-1 flex-shrink-0">
+                <button
+                    onClick={handleDownload}
+                    disabled={downloading}
+                    className="p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors disabled:opacity-40"
+                    title="Descargar"
+                >
+                    {downloading
+                        ? <div className="w-3 h-3 border border-primary/30 border-t-primary rounded-full animate-spin"></div>
+                        : <Download className="w-3 h-3" />
+                    }
+                </button>
+                {onDelete && (
+                    <button
+                        onClick={onDelete}
+                        className="p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors"
+                        title="Eliminar archivo"
+                    >
+                        <Trash2 className="w-3 h-3" />
+                    </button>
+                )}
+            </div>
         </div>
     );
 };

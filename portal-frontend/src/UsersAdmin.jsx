@@ -14,6 +14,7 @@ const ALL_MODULES = [
     { key: 'motivos', label: 'Motivos Detalle (Tickets)' },
     { key: 'aprobaciones', label: 'Aprobaciones' },
     { key: 'evidencias', label: 'Registros y Evidencias' },
+    { key: 'eliminar_historial', label: 'Eliminar Historial PQRS' },
 ];
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
