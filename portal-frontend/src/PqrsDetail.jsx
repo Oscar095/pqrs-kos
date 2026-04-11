@@ -42,8 +42,9 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
 
     // Edit PQRS info
     const [showEditModal, setShowEditModal] = useState(false);
-    const [editForm, setEditForm] = useState({ Titulo: '', Descripcion: '', Prioridad: 'Media', Cliente_Nombre: '', NumeroFactura: '', AreaDetecta: '', OrdenProduccion: '' });
+    const [editForm, setEditForm] = useState({ Titulo: '', Descripcion: '', Prioridad: 'Media', Cliente_Nombre: '', NumeroFactura: '', AreaDetecta: '', OrdenProduccion: '', ValorReclamo: '', DocumentoTrazabilidad: '' });
     const [savingEdit, setSavingEdit] = useState(false);
+    const [isDirty, setIsDirty] = useState(false);
 
     // Group attachments by HistoryId
     const attachmentsByHistoryId = useMemo(() => {
@@ -169,8 +170,22 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
             NumeroFactura: ticket.NumeroFactura || '',
             AreaDetecta: ticket.AreaDetecta || '',
             OrdenProduccion: ticket.OrdenProduccion || '',
+            ValorReclamo: ticket.ValorReclamo ?? '',
+            DocumentoTrazabilidad: ticket.DocumentoTrazabilidad || '',
         });
+        setIsDirty(false);
         setShowEditModal(true);
+    };
+
+    const handleEditChange = (field, value) => {
+        setEditForm(prev => ({ ...prev, [field]: value }));
+        setIsDirty(true);
+    };
+
+    const handleCloseEditModal = () => {
+        if (isDirty && !window.confirm('Tienes cambios sin guardar. ¿Deseas descartarlos y cerrar?')) return;
+        setShowEditModal(false);
+        setIsDirty(false);
     };
 
     const handleSaveEdit = async () => {
@@ -180,6 +195,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
         try {
             await axios.put(`${API}/pqrs/${ticketId}/info`, editForm, { headers: authHdr() });
             setShowEditModal(false);
+            setIsDirty(false);
             fetchDetail();
             if (onUpdate) onUpdate();
         } catch (e) { alert(e.response?.data?.message || 'Error al actualizar la información'); }
@@ -395,6 +411,8 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                     {[
                                         { label: 'Razon Social', val: ticket.Cliente_Nombre },
                                         { label: 'Numero de Factura', val: ticket.NumeroFactura },
+                                        { label: 'Valor del Reclamo', val: ticket.ValorReclamo != null ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(ticket.ValorReclamo) : null },
+                                        { label: 'Documento de Trazabilidad', val: ticket.DocumentoTrazabilidad },
                                     ].map(({ label, val }) => (
                                         <div key={label}>
                                             <dt className="text-textDim text-xs">{label}</dt>
@@ -747,13 +765,13 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
 
             {/* Modal Editar Información PQRS */}
             {showEditModal && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4" onClick={() => setShowEditModal(false)}>
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4" onClick={handleCloseEditModal}>
                     <div className="glass border border-white/10 rounded-2xl w-full max-w-lg max-h-[95vh] flex flex-col" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between p-4 border-b border-white/5 flex-shrink-0">
                             <h3 className="text-base font-bold text-white flex items-center gap-2">
                                 <Pencil className="w-4 h-4 text-primary" /> Editar Información PQRS
                             </h3>
-                            <button onClick={() => setShowEditModal(false)} className="p-1.5 text-textDim hover:text-white hover:bg-white/10 rounded-lg transition-colors">
+                            <button onClick={handleCloseEditModal} className="p-1.5 text-textDim hover:text-white hover:bg-white/10 rounded-lg transition-colors">
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
@@ -763,7 +781,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 <input
                                     type="text"
                                     value={editForm.Titulo}
-                                    onChange={e => setEditForm(p => ({ ...p, Titulo: e.target.value }))}
+                                    onChange={e => handleEditChange('Titulo', e.target.value)}
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
                                     placeholder="Título de la PQRS"
                                 />
@@ -772,7 +790,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 <label className="block text-xs font-semibold text-textMuted mb-1.5">Descripción <span className="text-red-400">*</span></label>
                                 <textarea
                                     value={editForm.Descripcion}
-                                    onChange={e => setEditForm(p => ({ ...p, Descripcion: e.target.value }))}
+                                    onChange={e => handleEditChange('Descripcion', e.target.value)}
                                     rows={4}
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all resize-none"
                                     placeholder="Describe el problema..."
@@ -782,7 +800,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 <label className="block text-xs font-semibold text-textMuted mb-1.5">Prioridad <span className="text-red-400">*</span></label>
                                 <select
                                     value={editForm.Prioridad}
-                                    onChange={e => setEditForm(p => ({ ...p, Prioridad: e.target.value }))}
+                                    onChange={e => handleEditChange('Prioridad', e.target.value)}
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white"
                                     style={{ background: '#1e2d3d' }}
                                 >
@@ -798,7 +816,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                         <input
                                             type="text"
                                             value={editForm.Cliente_Nombre}
-                                            onChange={e => setEditForm(p => ({ ...p, Cliente_Nombre: e.target.value }))}
+                                            onChange={e => handleEditChange('Cliente_Nombre', e.target.value)}
                                             className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
                                             placeholder="Nombre del cliente"
                                         />
@@ -808,9 +826,34 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                         <input
                                             type="text"
                                             value={editForm.NumeroFactura}
-                                            onChange={e => setEditForm(p => ({ ...p, NumeroFactura: e.target.value }))}
+                                            onChange={e => handleEditChange('NumeroFactura', e.target.value)}
                                             className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
                                             placeholder="Número de factura"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-textMuted mb-1.5">Valor del Reclamo</label>
+                                        <div className="relative">
+                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-textDim text-sm font-medium">$</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                value={editForm.ValorReclamo}
+                                                onChange={e => handleEditChange('ValorReclamo', e.target.value)}
+                                                placeholder="0"
+                                                className="w-full px-3 py-2.5 pl-7 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-textMuted mb-1.5">Documento de Trazabilidad</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.DocumentoTrazabilidad}
+                                            onChange={e => handleEditChange('DocumentoTrazabilidad', e.target.value)}
+                                            className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                            placeholder="Número o referencia del documento"
                                         />
                                     </div>
                                 </>
@@ -822,7 +865,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                         <input
                                             type="text"
                                             value={editForm.AreaDetecta}
-                                            onChange={e => setEditForm(p => ({ ...p, AreaDetecta: e.target.value }))}
+                                            onChange={e => handleEditChange('AreaDetecta', e.target.value)}
                                             className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
                                             placeholder="Área que detectó"
                                         />
@@ -832,7 +875,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                         <input
                                             type="text"
                                             value={editForm.OrdenProduccion}
-                                            onChange={e => setEditForm(p => ({ ...p, OrdenProduccion: e.target.value }))}
+                                            onChange={e => handleEditChange('OrdenProduccion', e.target.value)}
                                             className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
                                             placeholder="Orden de producción"
                                         />
@@ -841,7 +884,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                             )}
                         </div>
                         <div className="flex justify-end gap-2 p-4 border-t border-white/5 flex-shrink-0">
-                            <button onClick={() => setShowEditModal(false)} className="px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
+                            <button onClick={handleCloseEditModal} className="px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
                                 Cancelar
                             </button>
                             <button onClick={handleSaveEdit} disabled={savingEdit}

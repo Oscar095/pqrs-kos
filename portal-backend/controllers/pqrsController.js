@@ -19,7 +19,7 @@ export const createPqrs = async (req, res) => {
             Tipo, Prioridad = 'Media', Titulo, Descripcion,
             Cliente_Nombre = null, Cliente_Documento = null, OrdenCompra = null, NumeroFactura = null,
             LoteProduccion = null, AreaDetecta = null, OrdenProduccion = null,
-            TipoSolicitudId = null
+            TipoSolicitudId = null, ValorReclamo = null, DocumentoTrazabilidad = null
         } = req.body;
         const userId = req.user.userId;
 
@@ -44,11 +44,13 @@ export const createPqrs = async (req, res) => {
             .input('AreaDetecta', sql.NVARCHAR, AreaDetecta)
             .input('OrdenProduccion', sql.NVARCHAR, OrdenProduccion)
             .input('TipoSolicitudId', sql.INT, parseInt(TipoSolicitudId) || null)
+            .input('ValorReclamo', sql.Decimal(18, 2), ValorReclamo ? parseFloat(ValorReclamo) : null)
+            .input('DocumentoTrazabilidad', sql.NVARCHAR, DocumentoTrazabilidad || null)
             .input('CreatedByUserId', sql.INT, userId)
             .query(`
-        INSERT INTO PQRS_Tickets (Tipo, Prioridad, Titulo, Descripcion, Cliente_Nombre, Cliente_Documento, OrdenCompra, NumeroFactura, LoteProduccion, AreaDetecta, OrdenProduccion, TipoSolicitudId, CreatedByUserId)
+        INSERT INTO PQRS_Tickets (Tipo, Prioridad, Titulo, Descripcion, Cliente_Nombre, Cliente_Documento, OrdenCompra, NumeroFactura, LoteProduccion, AreaDetecta, OrdenProduccion, TipoSolicitudId, ValorReclamo, DocumentoTrazabilidad, CreatedByUserId)
         OUTPUT INSERTED.Id
-        VALUES (@Tipo, @Prioridad, @Titulo, @Descripcion, @Cliente_Nombre, @Cliente_Documento, @OrdenCompra, @NumeroFactura, @LoteProduccion, @AreaDetecta, @OrdenProduccion, @TipoSolicitudId, @CreatedByUserId)
+        VALUES (@Tipo, @Prioridad, @Titulo, @Descripcion, @Cliente_Nombre, @Cliente_Documento, @OrdenCompra, @NumeroFactura, @LoteProduccion, @AreaDetecta, @OrdenProduccion, @TipoSolicitudId, @ValorReclamo, @DocumentoTrazabilidad, @CreatedByUserId)
       `);
 
         const ticketId = result.recordset[0].Id;
@@ -457,7 +459,7 @@ export const updatePqrsInfo = async (req, res) => {
             return res.status(403).json({ message: 'No tienes permisos para editar la información de la PQRS.' });
         }
 
-        const { Titulo, Descripcion, Prioridad, Cliente_Nombre, NumeroFactura, AreaDetecta, OrdenProduccion } = req.body;
+        const { Titulo, Descripcion, Prioridad, Cliente_Nombre, NumeroFactura, AreaDetecta, OrdenProduccion, ValorReclamo, DocumentoTrazabilidad } = req.body;
 
         if (!Titulo || !Titulo.trim()) return res.status(400).json({ message: 'El título es obligatorio.' });
         if (!Descripcion || !Descripcion.trim()) return res.status(400).json({ message: 'La descripción es obligatoria.' });
@@ -477,6 +479,8 @@ export const updatePqrsInfo = async (req, res) => {
             .input('NumeroFactura', sql.NVARCHAR, NumeroFactura || null)
             .input('AreaDetecta', sql.NVARCHAR, AreaDetecta || null)
             .input('OrdenProduccion', sql.NVARCHAR, OrdenProduccion || null)
+            .input('ValorReclamo', sql.Decimal(18, 2), ValorReclamo ? parseFloat(ValorReclamo) : null)
+            .input('DocumentoTrazabilidad', sql.NVARCHAR, DocumentoTrazabilidad || null)
             .query(`
                 UPDATE PQRS_Tickets
                 SET Titulo = @Titulo,
@@ -486,6 +490,8 @@ export const updatePqrsInfo = async (req, res) => {
                     NumeroFactura = @NumeroFactura,
                     AreaDetecta = @AreaDetecta,
                     OrdenProduccion = @OrdenProduccion,
+                    ValorReclamo = @ValorReclamo,
+                    DocumentoTrazabilidad = @DocumentoTrazabilidad,
                     UpdatedAt = GETDATE()
                 WHERE Id = @Id
             `);
