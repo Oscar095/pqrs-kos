@@ -20,6 +20,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [numeroFactura, setNumeroFactura] = useState('');
     const [loadingRazones, setLoadingRazones] = useState(false);
     const [loadingFacturas, setLoadingFacturas] = useState(false);
+    const [valorReclamo, setValorReclamo] = useState('');
+    const [documentoTrazabilidad, setDocumentoTrazabilidad] = useState('');
 
     // Interna fields
     const [areas, setAreas] = useState([]);
@@ -178,6 +180,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         if (tipo === 'Externa') {
             formData.append('Cliente_Nombre', clienteNombre);
             formData.append('NumeroFactura', numeroFactura);
+            if (valorReclamo) formData.append('ValorReclamo', valorReclamo);
+            formData.append('DocumentoTrazabilidad', documentoTrazabilidad);
         } else {
             formData.append('AreaDetecta', areaDetecta);
             formData.append('OrdenProduccion', ordenProduccion);
@@ -342,14 +346,13 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
                                     {/* Paso 2: Factura */}
                                     <div>
-                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Factura <span className="text-red-400">*</span></label>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Factura <span className="text-xs text-textDim">(opcional)</span></label>
                                         {loadingFacturas ? (
                                             <div className="flex items-center gap-2 text-textDim text-sm py-3">
                                                 <Loader2 className="w-4 h-4 animate-spin" /> Cargando facturas...
                                             </div>
                                         ) : (
                                             <select
-                                                required
                                                 value={facturas.findIndex(f => (f['No Documento'] || '') === numeroFactura && numeroFactura !== '')}
                                                 onChange={onFacturaChange}
                                                 className={`${inputCls} ${!numeroFactura ? 'text-textDim' : ''}`}
@@ -373,6 +376,40 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                 ))}
                                             </select>
                                         )}
+                                    </div>
+
+                                    {/* Valor del Reclamo */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Valor del Reclamo <span className="text-xs text-textDim">(opcional)</span></label>
+                                        <div className="relative">
+                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-textDim text-sm font-medium">$</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                value={valorReclamo}
+                                                onChange={e => setValorReclamo(e.target.value)}
+                                                placeholder="0"
+                                                className={`${inputCls} pl-7`}
+                                            />
+                                        </div>
+                                        {valorReclamo && (
+                                            <p className="text-xs text-textDim mt-1">
+                                                {new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(Number(valorReclamo))}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Documento de Trazabilidad */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Documento de Trazabilidad <span className="text-xs text-textDim">(opcional)</span></label>
+                                        <input
+                                            type="text"
+                                            value={documentoTrazabilidad}
+                                            onChange={e => setDocumentoTrazabilidad(e.target.value)}
+                                            placeholder="Ej. OC-001234, REF-5678..."
+                                            className={inputCls}
+                                        />
                                     </div>
 
                                 </div>

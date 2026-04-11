@@ -74,6 +74,18 @@ export const initTables = async () => {
         ALTER TABLE PQRS_Tickets ADD OrdenProduccion NVARCHAR(100) NULL;
     `);
 
+    // Add ValorReclamo column to PQRS_Tickets if it doesn't exist
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Tickets' AND COLUMN_NAME='ValorReclamo')
+        ALTER TABLE PQRS_Tickets ADD ValorReclamo DECIMAL(18,2) NULL;
+    `);
+
+    // Add DocumentoTrazabilidad column to PQRS_Tickets if it doesn't exist
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Tickets' AND COLUMN_NAME='DocumentoTrazabilidad')
+        ALTER TABLE PQRS_Tickets ADD DocumentoTrazabilidad NVARCHAR(200) NULL;
+    `);
+
     // Create PQRS_Tickets Table
     await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Tickets' AND xtype='U')
@@ -93,6 +105,8 @@ export const initTables = async () => {
         OrdenProduccion NVARCHAR(100),
         TipoSolicitudId INT NULL,
         MotivoDetalleId INT NULL,
+        ValorReclamo DECIMAL(18,2) NULL,
+        DocumentoTrazabilidad NVARCHAR(200) NULL,
         AssignedToUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NULL,
         CreatedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NULL,
         CreatedAt DATETIME DEFAULT GETDATE(),
