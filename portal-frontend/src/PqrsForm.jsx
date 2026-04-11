@@ -177,10 +177,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         formData.append('Titulo', titulo);
         formData.append('Descripcion', descripcion);
         formData.append('TipoSolicitudId', tipoSolicitudId);
+        if (valorReclamo) formData.append('ValorReclamo', valorReclamo);
         if (tipo === 'Externa') {
             formData.append('Cliente_Nombre', clienteNombre);
             formData.append('NumeroFactura', numeroFactura);
-            if (valorReclamo) formData.append('ValorReclamo', valorReclamo);
             formData.append('DocumentoTrazabilidad', documentoTrazabilidad);
         } else {
             formData.append('AreaDetecta', areaDetecta);
@@ -537,6 +537,28 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                     <p className="text-textDim text-xs">No hay ordenes buscadas recientemente. Busca una OP para que aparezca aqui.</p>
                                                 ) : null}
                                             </div>
+                                        )}
+                                    </div>
+
+                                    {/* Valor del Reclamo */}
+                                    <div>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Valor del Reclamo <span className="text-xs text-textDim">(opcional)</span></label>
+                                        <div className="relative">
+                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-textDim text-sm font-medium">$</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                value={valorReclamo}
+                                                onChange={e => setValorReclamo(e.target.value)}
+                                                placeholder="0"
+                                                className={`${inputCls} pl-7`}
+                                            />
+                                        </div>
+                                        {valorReclamo && (
+                                            <p className="text-xs text-textDim mt-1">
+                                                {new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(Number(valorReclamo))}
+                                            </p>
                                         )}
                                     </div>
                                 </div>
