@@ -432,6 +432,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                     {[
                                         { label: 'Area que Detecta', val: ticket.AreaDetecta },
                                         { label: 'Orden de Produccion', val: ticket.OrdenProduccion },
+                                        { label: 'Valor del Reclamo', val: ticket.ValorReclamo != null ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(ticket.ValorReclamo) : null },
                                     ].map(({ label, val }) => (
                                         <div key={label}>
                                             <dt className="text-textDim text-xs">{label}</dt>
@@ -879,6 +880,21 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                             className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
                                             placeholder="Orden de producción"
                                         />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-semibold text-textMuted mb-1.5">Valor del Reclamo</label>
+                                        <div className="relative">
+                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-textDim text-sm font-medium">$</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                value={editForm.ValorReclamo}
+                                                onChange={e => handleEditChange('ValorReclamo', e.target.value)}
+                                                placeholder="0"
+                                                className="w-full px-3 py-2.5 pl-7 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                            />
+                                        </div>
                                     </div>
                                 </>
                             )}
