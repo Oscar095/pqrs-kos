@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import {
     LogOut, LayoutDashboard, AlertTriangle, CheckCircle,
@@ -40,6 +41,17 @@ const Dashboard = ({ user, onLogout }) => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [selectedMonth, setSelectedMonth] = useState('all');
     const [pendingSort, setPendingSort] = useState({ col: 'dias', dir: 'desc' });
+
+    const [searchParams] = useSearchParams();
+
+    // Al cargar la app con ?ticket=<id> en la URL, abre ese ticket automáticamente
+    useEffect(() => {
+        const ticketParam = searchParams.get('ticket');
+        if (ticketParam) {
+            const id = parseInt(ticketParam, 10);
+            if (!isNaN(id) && id > 0) setSelectedTicketId(id);
+        }
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const togglePendingSort = (col) => {
         setPendingSort(prev => ({

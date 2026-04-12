@@ -2,6 +2,7 @@ import { sql, connectDB } from '../config/db.js';
 import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
+import { enviarWebhookPQRS } from '../utils/webhook.js';
 dotenv.config();
 
 const getBlobContainerClient = () => {
@@ -96,6 +97,18 @@ export const createPqrs = async (req, res) => {
           `);
             }
         }
+
+        // Fire-and-forget — SIN await para no bloquear la respuesta al cliente
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
+        enviarWebhookPQRS({
+            email_creador: req.user.email,
+            titulo:        Titulo,
+            cliente:       Tipo === 'Externa' ? (Cliente_Nombre || '') : (AreaDetecta || ''),
+            descripcion:   Descripcion,
+            link:          `${frontendUrl}/?ticket=${ticketId}`,
+            tipo:          Tipo,
+            id:            ticketId,
+        });
 
         res.status(201).json({ message: 'PQRS creada exitosamente', ticketId });
     } catch (error) {
