@@ -16,6 +16,7 @@ const ALL_MODULES = [
     { key: 'evidencias', label: 'Registros y Evidencias' },
     { key: 'eliminar_historial', label: 'Eliminar Historial PQRS' },
     { key: 'editar_pqrs', label: 'Editar Información PQRS' },
+    { key: 'eliminar_pqrs', label: 'Eliminar PQRS Completa' },
 ];
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });

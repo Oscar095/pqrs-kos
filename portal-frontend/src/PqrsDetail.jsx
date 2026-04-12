@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
-import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil } from 'lucide-react';
+import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil, AlertTriangle } from 'lucide-react';
 
 const API = '/api';
 const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -39,6 +39,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const canEditPlanes = [1, 2, 3].includes(user.roleId);
     const canDeleteHistory = user?.roleId === 1 || user?.modules?.includes('eliminar_historial');
     const canEditPqrs = user?.roleId === 1 || user?.modules?.includes('editar_pqrs');
+    const canDeletePqrs = user?.roleId === 1 || user?.modules?.includes('eliminar_pqrs');
 
     // Edit PQRS info
     const [showEditModal, setShowEditModal] = useState(false);
@@ -202,6 +203,15 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
         finally { setSavingEdit(false); }
     };
 
+    const handleDeletePqrs = async () => {
+        if (!window.confirm(`¿Estás seguro de eliminar permanentemente la PQRS #${ticketId}?\n\nEsta acción eliminará el ticket, todo su historial, adjuntos y planes de acción. No se puede deshacer.`)) return;
+        try {
+            await axios.delete(`${API}/pqrs/${ticketId}`, { headers: authHdr() });
+            if (onUpdate) onUpdate();
+            onClose();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar la PQRS'); }
+    };
+
     const handleAddComment = async (e) => {
         e.preventDefault();
         if (!newComment.trim() && commentFiles.length === 0) return;
@@ -313,6 +323,11 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                         {canEditPqrs && (
                             <button onClick={openEditModal} className="p-2 text-textDim hover:bg-primary/10 hover:text-primary rounded-xl transition-colors" title="Editar información">
                                 <Pencil className="w-4 h-4" />
+                            </button>
+                        )}
+                        {canDeletePqrs && (
+                            <button onClick={handleDeletePqrs} className="p-2 text-textDim hover:bg-red-500/10 hover:text-red-400 rounded-xl transition-colors" title="Eliminar PQRS permanentemente">
+                                <AlertTriangle className="w-4 h-4" />
                             </button>
                         )}
                         <button onClick={onClose} className="p-2 text-textDim hover:bg-slaDanger/10 hover:text-red-400 rounded-xl transition-colors">

@@ -39,6 +39,15 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [error, setError] = useState('');
     const fileInputRef = useRef(null);
 
+    const isDirty = titulo.trim() !== '' || descripcion.trim() !== '' || tipoSolicitudId !== '' ||
+        clienteNombre !== '' || numeroFactura !== '' || valorReclamo !== '' || documentoTrazabilidad !== '' ||
+        areaDetecta !== '' || ordenProduccion.trim() !== '' || files.length > 0;
+
+    const handleClose = () => {
+        if (isDirty && !window.confirm('Tienes información diligenciada que se perderá.\n¿Deseas salir sin guardar?')) return;
+        onClose();
+    };
+
     const authHeaders = { Authorization: `Bearer ${localStorage.getItem('token')}` };
 
     // Load tipos de solicitud
@@ -222,7 +231,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                             <p className="text-[11px] text-textDim">Completa la informacion del registro</p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-2 text-textDim hover:bg-slaDanger/10 hover:text-red-400 rounded-xl transition-colors">
+                    <button onClick={handleClose} className="p-2 text-textDim hover:bg-slaDanger/10 hover:text-red-400 rounded-xl transition-colors">
                         <X className="w-5 h-5" />
                     </button>
                 </div>
@@ -608,7 +617,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
                 {/* Footer */}
                 <div className="px-6 py-4 border-t border-white/5 flex justify-end gap-3">
-                    <button type="button" onClick={onClose} className="px-5 py-2.5 text-sm font-medium text-textMuted hover:bg-white/5 hover:text-white rounded-xl transition-colors">
+                    <button type="button" onClick={handleClose} className="px-5 py-2.5 text-sm font-medium text-textMuted hover:bg-white/5 hover:text-white rounded-xl transition-colors">
                         Cancelar
                     </button>
                     <button

@@ -12,7 +12,8 @@ dotenv.config();
  * @param {string} data.descripcion    - Descripción / detalles de la PQRS
  * @param {string} data.link           - URL directa al caso
  * @param {string} data.tipo           - 'Externa' | 'Interna'
- * @param {number} data.id             - ID del ticket creado
+ * @param {number} data.id             - ID del ticket
+ * @param {string} data.metodo         - 'Creacion' | 'Actualizacion'
  */
 export async function enviarWebhookPQRS(data) {
     const webhookUrl = process.env.N8N_WEBHOOK_URL;

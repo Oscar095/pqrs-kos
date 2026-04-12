@@ -108,6 +108,7 @@ export const createPqrs = async (req, res) => {
             link:          `${frontendUrl}/?ticket=${ticketId}`,
             tipo:          Tipo,
             id:            ticketId,
+            metodo:        'Creacion',
         });
 
         res.status(201).json({ message: 'PQRS creada exitosamente', ticketId });
@@ -480,8 +481,9 @@ export const updatePqrsInfo = async (req, res) => {
 
         const pool = await connectDB();
 
-        const check = await pool.request().input('Id', sql.INT, id).query('SELECT Id FROM PQRS_Tickets WHERE Id = @Id');
+        const check = await pool.request().input('Id', sql.INT, id).query('SELECT Id, Tipo FROM PQRS_Tickets WHERE Id = @Id');
         if (check.recordset.length === 0) return res.status(404).json({ message: 'Ticket no encontrado.' });
+        const Tipo = check.recordset[0].Tipo;
 
         await pool.request()
             .input('Id', sql.INT, id)
@@ -519,10 +521,101 @@ export const updatePqrsInfo = async (req, res) => {
                 VALUES (@TicketId, @UserId, @ActionType, @Comment)
             `);
 
+        // Fire-and-forget webhook — SIN await
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
+        enviarWebhookPQRS({
+            email_creador: req.user.email,
+            titulo:        Titulo,
+            cliente:       Tipo === 'Externa' ? (Cliente_Nombre || '') : (AreaDetecta || ''),
+            descripcion:   Descripcion,
+            link:          `${frontendUrl}/?ticket=${id}`,
+            tipo:          Tipo,
+            id:            parseInt(id),
+            metodo:        'Actualizacion',
+        });
+
         res.json({ message: 'Información actualizada correctamente.' });
     } catch (error) {
         console.error('Error updating PQRS info:', error);
         res.status(500).json({ message: 'Error al actualizar la información.' });
+    }
+};
+
+export const deletePqrs = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const userModules = req.user.modules || [];
+        if (req.user.roleId !== 1 && !userModules.includes('eliminar_pqrs')) {
+            return res.status(403).json({ message: 'No tienes permisos para eliminar PQRS.' });
+        }
+
+        const pool = await connectDB();
+
+        // Verify ticket exists
+        const check = await pool.request()
+            .input('Id', sql.INT, id)
+            .query('SELECT Id FROM PQRS_Tickets WHERE Id = @Id');
+        if (check.recordset.length === 0) {
+            return res.status(404).json({ message: 'Ticket no encontrado.' });
+        }
+
+        // Get all attachments to delete from Azure
+        const attachments = await pool.request()
+            .input('TicketId', sql.INT, id)
+            .query('SELECT StoredName FROM PQRS_Attachments WHERE TicketId = @TicketId');
+
+        if (attachments.recordset.length > 0) {
+            const containerClient = getBlobContainerClient();
+            for (const att of attachments.recordset) {
+                try {
+                    await containerClient.getBlockBlobClient(att.StoredName).deleteIfExists();
+                } catch (e) {
+                    console.error('Error deleting blob:', att.StoredName, e);
+                }
+            }
+        }
+
+        // Also delete approval attachments from Azure
+        const aprobAttachments = await pool.request()
+            .input('TicketId', sql.INT, id)
+            .query(`
+                SELECT aa.StoredName FROM PQRS_AprobacionesAdjuntos aa
+                INNER JOIN PQRS_Aprobaciones a ON aa.AprobacionId = a.Id
+                WHERE a.TicketId = @TicketId
+            `);
+        if (aprobAttachments.recordset.length > 0) {
+            const containerClient = getBlobContainerClient();
+            for (const att of aprobAttachments.recordset) {
+                try {
+                    await containerClient.getBlockBlobClient(att.StoredName).deleteIfExists();
+                } catch (e) {
+                    console.error('Error deleting approval blob:', att.StoredName, e);
+                }
+            }
+        }
+
+        // Delete all related DB records (FK cascade order)
+        await pool.request().input('TicketId', sql.INT, id).query(`
+            DELETE aa FROM PQRS_AprobacionesAdjuntos aa
+            INNER JOIN PQRS_Aprobaciones a ON aa.AprobacionId = a.Id
+            WHERE a.TicketId = @TicketId
+        `);
+        await pool.request().input('TicketId', sql.INT, id).query('DELETE FROM PQRS_Aprobaciones WHERE TicketId = @TicketId');
+        await pool.request().input('TicketId', sql.INT, id).query('DELETE FROM PQRS_Attachments WHERE TicketId = @TicketId');
+        await pool.request().input('TicketId', sql.INT, id).query('DELETE FROM PQRS_History WHERE TicketId = @TicketId');
+        await pool.request().input('TicketId', sql.INT, id).query('DELETE FROM PQRS_PlanesAccion WHERE TicketId = @TicketId');
+        await pool.request().input('Id', sql.INT, id).query('DELETE FROM PQRS_Tickets WHERE Id = @Id');
+
+        // Reset IDENTITY to current max (so next ID continues from highest existing)
+        await pool.request().query(`
+            DECLARE @maxId INT = ISNULL((SELECT MAX(Id) FROM PQRS_Tickets), 0);
+            DBCC CHECKIDENT ('PQRS_Tickets', RESEED, @maxId);
+        `);
+
+        res.json({ message: 'PQRS eliminada correctamente.' });
+    } catch (error) {
+        console.error('Error deleting PQRS:', error);
+        res.status(500).json({ message: 'Error al eliminar la PQRS.' });
     }
 };
 
