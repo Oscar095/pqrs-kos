@@ -575,32 +575,8 @@ export const deletePqrs = async (req, res) => {
             }
         }
 
-        // Also delete approval attachments from Azure
-        const aprobAttachments = await pool.request()
-            .input('TicketId', sql.INT, id)
-            .query(`
-                SELECT aa.StoredName FROM PQRS_AprobacionesAdjuntos aa
-                INNER JOIN PQRS_Aprobaciones a ON aa.AprobacionId = a.Id
-                WHERE a.TicketId = @TicketId
-            `);
-        if (aprobAttachments.recordset.length > 0) {
-            const containerClient = getBlobContainerClient();
-            for (const att of aprobAttachments.recordset) {
-                try {
-                    await containerClient.getBlockBlobClient(att.StoredName).deleteIfExists();
-                } catch (e) {
-                    console.error('Error deleting approval blob:', att.StoredName, e);
-                }
-            }
-        }
-
         // Delete all related DB records (FK cascade order)
-        await pool.request().input('TicketId', sql.INT, id).query(`
-            DELETE aa FROM PQRS_AprobacionesAdjuntos aa
-            INNER JOIN PQRS_Aprobaciones a ON aa.AprobacionId = a.Id
-            WHERE a.TicketId = @TicketId
-        `);
-        await pool.request().input('TicketId', sql.INT, id).query('DELETE FROM PQRS_Aprobaciones WHERE TicketId = @TicketId');
+        // Note: PQRS_Aprobaciones is independent (no TicketId FK), not deleted here
         await pool.request().input('TicketId', sql.INT, id).query('DELETE FROM PQRS_Attachments WHERE TicketId = @TicketId');
         await pool.request().input('TicketId', sql.INT, id).query('DELETE FROM PQRS_History WHERE TicketId = @TicketId');
         await pool.request().input('TicketId', sql.INT, id).query('DELETE FROM PQRS_PlanesAccion WHERE TicketId = @TicketId');
