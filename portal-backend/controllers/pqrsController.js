@@ -219,8 +219,9 @@ export const updatePqrsStatus = async (req, res) => {
 
         const pool = await connectDB();
 
-        const checkItem = await pool.request().input('Id', sql.INT, id).query('SELECT Estado FROM PQRS_Tickets WHERE Id = @Id');
+        const checkItem = await pool.request().input('Id', sql.INT, id).query('SELECT Estado, Tipo, Titulo, Descripcion, Cliente_Nombre, AreaDetecta FROM PQRS_Tickets WHERE Id = @Id');
         if (checkItem.recordset.length === 0) return res.status(404).json({ message: 'Ticket no encontrado' });
+        const ticketData = checkItem.recordset[0];
 
         let ClosedAtQuery = '';
         if (Estado === 'Cerrado') {
@@ -241,6 +242,20 @@ export const updatePqrsStatus = async (req, res) => {
         INSERT INTO PQRS_History (TicketId, UserId, ActionType, Comment)
         VALUES (@TicketId, @UserId, @ActionType, @Comment)
       `);
+
+        // Fire-and-forget webhook — SIN await
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
+        enviarWebhookPQRS({
+            email_creador: req.user.email,
+            titulo:        ticketData.Titulo,
+            cliente:       ticketData.Tipo === 'Externa' ? (ticketData.Cliente_Nombre || '') : (ticketData.AreaDetecta || ''),
+            descripcion:   ticketData.Descripcion,
+            link:          `${frontendUrl}/?ticket=${id}`,
+            tipo:          ticketData.Tipo,
+            id:            parseInt(id),
+            metodo:        'CambioEstado',
+            estado_nuevo:  Estado,
+        });
 
         res.json({ message: 'Estado actualizado correctamente' });
     } catch (error) {
@@ -290,6 +305,15 @@ export const addComment = async (req, res) => {
         }
 
         const pool = await connectDB();
+
+        const ticketInfo = await pool.request()
+            .input('Id', sql.INT, id)
+            .query('SELECT Tipo, Titulo, Descripcion, Cliente_Nombre, AreaDetecta FROM PQRS_Tickets WHERE Id = @Id');
+        if (ticketInfo.recordset.length === 0) {
+            return res.status(404).json({ message: 'Ticket no encontrado' });
+        }
+        const ticket = ticketInfo.recordset[0];
+
         const historyResult = await pool.request()
             .input('TicketId', sql.INT, id)
             .input('UserId', sql.INT, userId)
@@ -329,6 +353,21 @@ export const addComment = async (req, res) => {
           `);
             }
         }
+
+        // Fire-and-forget webhook — SIN await
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
+        enviarWebhookPQRS({
+            email_creador: req.user.email,
+            titulo:        ticket.Titulo,
+            cliente:       ticket.Tipo === 'Externa' ? (ticket.Cliente_Nombre || '') : (ticket.AreaDetecta || ''),
+            descripcion:   ticket.Descripcion,
+            link:          `${frontendUrl}/?ticket=${id}`,
+            tipo:          ticket.Tipo,
+            id:            parseInt(id),
+            metodo:        'Comentario',
+            comentario:    Comment || '',
+            archivos:      req.files ? req.files.length : 0,
+        });
 
         res.json({ message: 'Comentario agregado' });
     } catch (error) {
