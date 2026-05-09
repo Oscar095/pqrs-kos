@@ -329,6 +329,80 @@ export const initTables = async () => {
       );
     `);
 
+    // ── Base Capa — Planes de Acción de Auditorías ────────────────────────────
+
+    // Tabla principal
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_BaseCapa' AND xtype='U')
+      CREATE TABLE PQRS_BaseCapa (
+        Id                  INT PRIMARY KEY IDENTITY(1,1),
+        NumeroAuditoria     NVARCHAR(100) NULL,
+        TipoHallazgo        NVARCHAR(50) NOT NULL DEFAULT 'No Conformidad'
+                              CHECK (TipoHallazgo IN ('No Conformidad','Observacion','Oportunidad de Mejora')),
+        Criterio            NVARCHAR(200) NULL,
+        Auditor             NVARCHAR(200) NULL,
+        Causa               NVARCHAR(MAX) NOT NULL,
+        CausaRaiz           NVARCHAR(MAX) NULL,
+        Descripcion         NVARCHAR(MAX) NOT NULL,
+        AccionCorrectiva    NVARCHAR(MAX) NULL,
+        AreaId              INT NULL FOREIGN KEY REFERENCES PQRS_Areas(Id),
+        ResponsableUserId   INT NOT NULL FOREIGN KEY REFERENCES PQRS_Users(Id),
+        Avance              INT NOT NULL DEFAULT 0 CHECK (Avance BETWEEN 0 AND 100),
+        Estado              NVARCHAR(50) NOT NULL DEFAULT 'Abierto'
+                              CHECK (Estado IN ('Abierto','En Progreso','Cerrado','Vencido')),
+        FechaHallazgo       DATE NULL,
+        FechaCompromiso     DATE NULL,
+        FechaCierreReal     DATE NULL,
+        UltimoSeguimientoId INT NULL,
+        CreatedByUserId     INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        IsActive            BIT DEFAULT 1,
+        CreatedAt           DATETIME DEFAULT GETDATE(),
+        UpdatedAt           DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    // Adjuntos de Base Capa
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_BaseCapaAdjuntos' AND xtype='U')
+      CREATE TABLE PQRS_BaseCapaAdjuntos (
+        Id               INT PRIMARY KEY IDENTITY(1,1),
+        BaseCapaId       INT NOT NULL FOREIGN KEY REFERENCES PQRS_BaseCapa(Id),
+        UploadedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        FileName         NVARCHAR(255) NOT NULL,
+        StoredName       NVARCHAR(500) NOT NULL,
+        MimeType         NVARCHAR(100),
+        FileSize         INT,
+        CreatedAt        DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    // Seguimientos de Base Capa
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_BaseCapaSeguimientos' AND xtype='U')
+      CREATE TABLE PQRS_BaseCapaSeguimientos (
+        Id               INT PRIMARY KEY IDENTITY(1,1),
+        BaseCapaId       INT NOT NULL FOREIGN KEY REFERENCES PQRS_BaseCapa(Id),
+        Comentario       NVARCHAR(MAX) NOT NULL,
+        AvanceAnterior   INT NOT NULL DEFAULT 0,
+        AvanceNuevo      INT NOT NULL DEFAULT 0,
+        FechaSeguimiento DATE NOT NULL,
+        CreatedByUserId  INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        CreatedAt        DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    // FK circular: UltimoSeguimientoId → PQRS_BaseCapaSeguimientos
+    await pool.request().query(`
+      IF NOT EXISTS (
+        SELECT 1 FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS rc
+        JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu ON rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
+        WHERE kcu.TABLE_NAME = 'PQRS_BaseCapa' AND kcu.COLUMN_NAME = 'UltimoSeguimientoId'
+      )
+      ALTER TABLE PQRS_BaseCapa
+        ADD CONSTRAINT FK_BaseCapa_UltimoSeguimiento
+        FOREIGN KEY (UltimoSeguimientoId) REFERENCES PQRS_BaseCapaSeguimientos(Id);
+    `);
+
     console.log('Database schema initialization complete.');
 };
 

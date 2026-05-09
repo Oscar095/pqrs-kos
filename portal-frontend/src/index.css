@@ -287,6 +287,28 @@ input:focus, select:focus, textarea:focus {
   }
 }
 
+/* ── Reusable form field style ── */
+.field {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  color: #e2e8f0;
+  transition: border-color 0.2s;
+  outline: none;
+}
+.field:focus {
+  border-color: rgba(0, 159, 227, 0.4);
+}
+.field::placeholder {
+  color: rgba(148, 163, 184, 0.5);
+}
+.field option {
+  background: #1e2d3d;
+}
+
 /* ── Noise texture overlay (subtle) ── */
 .noise-overlay::after {
   content: '';
