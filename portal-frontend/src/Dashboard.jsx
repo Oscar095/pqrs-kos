@@ -5,7 +5,7 @@ import {
     LogOut, LayoutDashboard, AlertTriangle, CheckCircle,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
     ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
-    Settings, LineChart, ShieldCheck, FileImage
+    Settings, LineChart, ShieldCheck, FileImage, Layers
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
@@ -15,6 +15,7 @@ import Configuracion from './Configuracion';
 import Aprobaciones from './Aprobaciones';
 import Evidencias from './Evidencias';
 import PlanesDeAccion from './PlanesDeAccion';
+import BaseCapa from './BaseCapa';
 import BottomNav from './BottomNav';
 
 const API = '/api';
@@ -77,7 +78,7 @@ const Dashboard = ({ user, onLogout }) => {
     })();
 
     useEffect(() => {
-        if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones', 'evidencias'].includes(activeTab)) fetchTickets();
+        if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones', 'evidencias', 'base_capa'].includes(activeTab)) fetchTickets();
     }, [activeTab]);
 
     const fetchTickets = async () => {
@@ -163,6 +164,7 @@ const Dashboard = ({ user, onLogout }) => {
         hasModule('analisis') && { id: 'analisis', label: 'Análisis', icon: LineChart },
         hasModule('aprobaciones') && { id: 'aprobaciones', label: 'Aprobaciones', icon: ShieldCheck },
         hasModule('evidencias') && { id: 'evidencias', label: 'Registros y Evidencias', icon: FileImage },
+        { id: 'base_capa', label: 'Base Capa', icon: Layers },
     ].filter(Boolean);
 
     const tabLabel = {
@@ -170,6 +172,7 @@ const Dashboard = ({ user, onLogout }) => {
         usuarios: 'Gestion de Usuarios', configuracion: 'Configuración', analisis: 'Análisis',
         aprobaciones: 'Aprobaciones de Defectos',
         evidencias: 'Registros y Evidencias',
+        base_capa: 'Base Capa — Planes de Acción de Auditorías',
     };
 
     // Distribution bar
@@ -690,6 +693,8 @@ const Dashboard = ({ user, onLogout }) => {
                     {activeTab === 'evidencias' && <Evidencias user={user} />}
 
                     {activeTab === 'analisis' && <PlanesDeAccion user={user} />}
+
+                    {activeTab === 'base_capa' && <BaseCapa user={user} />}
                 </div>
             </main>
 
