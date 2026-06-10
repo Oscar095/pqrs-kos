@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronRight, Tag, Layers, List, Building2, ShieldAlert, UserCheck } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronRight, Tag, Layers, List, Building2, ShieldAlert, UserCheck, Package } from 'lucide-react';
 
 const API = '/api';
 
@@ -596,10 +596,78 @@ const Aprobadores = ({ isAdmin }) => {
     );
 };
 
+// ── SECCIÓN: Referencias (Ítems) ─────────────────────────────────────────────
+const Referencias = ({ isAdmin }) => {
+    const [rows, setRows] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [modal, setModal] = useState(null);
+    const [form, setForm] = useState({});
+    const [saving, setSaving] = useState(false);
+
+    const load = async () => {
+        setLoading(true);
+        try {
+            const res = await axios.get(`${API}/configuracion/referencias`, { headers: authHeaders() });
+            setRows(res.data);
+        } finally { setLoading(false); }
+    };
+
+    useEffect(() => { load(); }, []);
+
+    const openAdd = () => { setForm({ Nombre: '', Descripcion: '' }); setModal('add'); };
+    const openEdit = (row) => { setForm({ Nombre: row.Nombre, Descripcion: row.Descripcion || '' }); setModal(row.Id); };
+
+    const save = async () => {
+        setSaving(true);
+        try {
+            if (modal === 'add') {
+                await axios.post(`${API}/configuracion/referencias`, form, { headers: authHeaders() });
+            } else {
+                await axios.put(`${API}/configuracion/referencias/${modal}`, form, { headers: authHeaders() });
+            }
+            setModal(null);
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al guardar'); }
+        finally { setSaving(false); }
+    };
+
+    const remove = async (row) => {
+        if (!confirm(`¿Eliminar "${row.Nombre}"?`)) return;
+        try {
+            await axios.delete(`${API}/configuracion/referencias/${row.Id}`, { headers: authHeaders() });
+            load();
+        } catch (e) { alert(e.response?.data?.message || 'Error al eliminar'); }
+    };
+
+    const fields = [
+        { key: 'Nombre', label: 'Nombre', required: true, placeholder: 'Ej: Botella 500ml' },
+        { key: 'Descripcion', label: 'Descripción', type: 'textarea', placeholder: 'Descripción opcional' },
+    ];
+
+    return (
+        <>
+            <CrudTable title="Referencias (Ítems)" icon={Package}
+                columns={[
+                    { key: 'Nombre', label: 'Nombre' },
+                    { key: 'Descripcion', label: 'Descripción' },
+                ]}
+                rows={rows} loading={loading} onAdd={openAdd} onEdit={openEdit} onDelete={remove} isAdmin={isAdmin}
+            />
+            {modal !== null && (
+                <Modal title={modal === 'add' ? 'Nueva Referencia' : 'Editar Referencia'}
+                    fields={fields} values={form}
+                    onChange={(k, v) => setForm(p => ({ ...p, [k]: v }))}
+                    onSave={save} onClose={() => setModal(null)} saving={saving} />
+            )}
+        </>
+    );
+};
+
 // ── MAIN COMPONENT ────────────────────────────────────────────────────────────
 const TABS = [
     { key: 'tipos', label: 'Tipos de Solicitud', shortLabel: 'Tipos', icon: Tag },
     { key: 'motivos', label: 'Motivos', shortLabel: 'Motivos', icon: Layers },
+    { key: 'referencias', label: 'Referencias (Ítems)', shortLabel: 'Refs', icon: Package },
     { key: 'areas', label: 'Áreas', shortLabel: 'Áreas', icon: Building2 },
     { key: 'tiposDefecto', label: 'Tipos de Defecto', shortLabel: 'Defectos', icon: ShieldAlert },
     { key: 'aprobadores', label: 'Aprobadores', shortLabel: 'Aprob.', icon: UserCheck },
@@ -631,6 +699,7 @@ const Configuracion = ({ user }) => {
             {/* Content */}
             {tab === 'tipos' && <TiposSolicitud isAdmin={isAdmin} />}
             {tab === 'motivos' && <Motivos isAdmin={isAdmin} />}
+            {tab === 'referencias' && <Referencias isAdmin={isAdmin} />}
             {tab === 'areas' && <Areas isAdmin={isAdmin} />}
             {tab === 'tiposDefecto' && <TiposDefecto isAdmin={isAdmin} />}
             {tab === 'aprobadores' && <Aprobadores isAdmin={isAdmin} />}

@@ -7,6 +7,10 @@ export default {
   theme: {
     extend: {
       colors: {
+        // "white" representa el color de primer plano del tema: blanco en dark,
+        // slate oscuro en light. Así bg-white/5, text-white, border-white/10, etc.
+        // se invierten solos al cambiar de tema.
+        white: 'rgb(var(--white-rgb) / <alpha-value>)',
         primary: '#009FE3',
         'primary-dark': '#0080b8',
         'primary-light': '#38bdf8',
@@ -17,10 +21,10 @@ export default {
           light: '#1e293b',
           lighter: '#334155',
         },
-        borderDark: 'rgba(255, 255, 255, 0.08)',
-        textMain: '#f1f5f9',
-        textMuted: '#94a3b8',
-        textDim: '#64748b',
+        borderDark: 'rgb(var(--white-rgb) / 0.08)',
+        textMain: 'var(--text-main)',
+        textMuted: 'var(--text-muted)',
+        textDim: 'var(--text-dim)',
         slaDanger: '#EF4444',
         slaWarning: '#F59E0B',
         slaSafe: '#10B981',

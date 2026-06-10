@@ -20,7 +20,8 @@ export const createPqrs = async (req, res) => {
             Tipo, Prioridad = 'Media', Titulo, Descripcion,
             Cliente_Nombre = null, Cliente_Documento = null, OrdenCompra = null, NumeroFactura = null,
             LoteProduccion = null, AreaDetecta = null, OrdenProduccion = null,
-            TipoSolicitudId = null, ValorReclamo = null, DocumentoTrazabilidad = null
+            TipoSolicitudId = null, ValorReclamo = null, DocumentoTrazabilidad = null,
+            ReferenciaId = null, Marca = null
         } = req.body;
         const userId = req.user.userId;
 
@@ -29,6 +30,9 @@ export const createPqrs = async (req, res) => {
         }
         if (!TipoSolicitudId) {
             return res.status(400).json({ message: 'El Tipo de Solicitud es obligatorio' });
+        }
+        if (!ReferenciaId) {
+            return res.status(400).json({ message: 'El Ítem (Referencia) es obligatorio' });
         }
 
         const pool = await connectDB();
@@ -47,14 +51,21 @@ export const createPqrs = async (req, res) => {
             .input('TipoSolicitudId', sql.INT, parseInt(TipoSolicitudId) || null)
             .input('ValorReclamo', sql.Decimal(18, 2), ValorReclamo ? parseFloat(ValorReclamo) : null)
             .input('DocumentoTrazabilidad', sql.NVARCHAR, DocumentoTrazabilidad || null)
+            .input('ReferenciaId', sql.INT, parseInt(ReferenciaId))
+            .input('Marca', sql.NVARCHAR, Marca?.trim() || null)
             .input('CreatedByUserId', sql.INT, userId)
             .query(`
-        INSERT INTO PQRS_Tickets (Tipo, Prioridad, Titulo, Descripcion, Cliente_Nombre, Cliente_Documento, OrdenCompra, NumeroFactura, LoteProduccion, AreaDetecta, OrdenProduccion, TipoSolicitudId, ValorReclamo, DocumentoTrazabilidad, CreatedByUserId)
-        OUTPUT INSERTED.Id
-        VALUES (@Tipo, @Prioridad, @Titulo, @Descripcion, @Cliente_Nombre, @Cliente_Documento, @OrdenCompra, @NumeroFactura, @LoteProduccion, @AreaDetecta, @OrdenProduccion, @TipoSolicitudId, @ValorReclamo, @DocumentoTrazabilidad, @CreatedByUserId)
+        INSERT INTO PQRS_Tickets (Tipo, Prioridad, Titulo, Descripcion, Cliente_Nombre, Cliente_Documento, OrdenCompra, NumeroFactura, LoteProduccion, AreaDetecta, OrdenProduccion, TipoSolicitudId, ValorReclamo, DocumentoTrazabilidad, ReferenciaId, Marca, CreatedByUserId, Consecutivo)
+        OUTPUT INSERTED.Id, INSERTED.Consecutivo
+        SELECT @Tipo, @Prioridad, @Titulo, @Descripcion, @Cliente_Nombre, @Cliente_Documento, @OrdenCompra, @NumeroFactura, @LoteProduccion, @AreaDetecta, @OrdenProduccion, @TipoSolicitudId, @ValorReclamo, @DocumentoTrazabilidad, @ReferenciaId, @Marca, @CreatedByUserId,
+               ISNULL(MAX(t.Consecutivo), 0) + 1
+        FROM PQRS_Tickets t WITH (UPDLOCK, HOLDLOCK)
+        WHERE t.Tipo = @Tipo
       `);
 
         const ticketId = result.recordset[0].Id;
+        const consecutivo = result.recordset[0].Consecutivo;
+        const codigo = `${Tipo === 'Interna' ? 'INT' : 'EXT'}-${String(consecutivo).padStart(3, '0')}`;
 
         // Log in history
         const historyResult = await pool.request()
@@ -111,7 +122,7 @@ export const createPqrs = async (req, res) => {
             metodo:        'Creacion',
         });
 
-        res.status(201).json({ message: 'PQRS creada exitosamente', ticketId });
+        res.status(201).json({ message: `PQRS ${codigo} creada exitosamente`, ticketId, consecutivo, codigo });
     } catch (error) {
         console.error('Error creating PQRS:', error);
         res.status(500).json({ message: 'Error al crear la PQRS' });
@@ -125,10 +136,11 @@ export const getPqrsList = async (req, res) => {
         const request = pool.request();
 
         let sqlQuery = `
-      SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName
+      SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName, r.Nombre as ReferenciaNombre
       FROM PQRS_Tickets t
       LEFT JOIN PQRS_Users u ON t.CreatedByUserId = u.Id
       LEFT JOIN PQRS_Users a ON t.AssignedToUserId = a.Id
+      LEFT JOIN PQRS_Referencias r ON t.ReferenciaId = r.Id
       WHERE 1=1
     `;
 
@@ -165,10 +177,11 @@ export const getPqrsById = async (req, res) => {
         const ticketRes = await pool.request()
             .input('Id', sql.INT, id)
             .query(`
-        SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName
+        SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName, r.Nombre as ReferenciaNombre
         FROM PQRS_Tickets t
         LEFT JOIN PQRS_Users u ON t.CreatedByUserId = u.Id
         LEFT JOIN PQRS_Users a ON t.AssignedToUserId = a.Id
+        LEFT JOIN PQRS_Referencias r ON t.ReferenciaId = r.Id
         WHERE t.Id = @Id
       `);
 
@@ -512,7 +525,7 @@ export const updatePqrsInfo = async (req, res) => {
             return res.status(403).json({ message: 'No tienes permisos para editar la información de la PQRS.' });
         }
 
-        const { Titulo, Descripcion, Prioridad, Cliente_Nombre, NumeroFactura, AreaDetecta, OrdenProduccion, ValorReclamo, DocumentoTrazabilidad } = req.body;
+        const { Titulo, Descripcion, Prioridad, Cliente_Nombre, NumeroFactura, AreaDetecta, OrdenProduccion, ValorReclamo, DocumentoTrazabilidad, Marca } = req.body;
 
         if (!Titulo || !Titulo.trim()) return res.status(400).json({ message: 'El título es obligatorio.' });
         if (!Descripcion || !Descripcion.trim()) return res.status(400).json({ message: 'La descripción es obligatoria.' });
@@ -535,6 +548,7 @@ export const updatePqrsInfo = async (req, res) => {
             .input('OrdenProduccion', sql.NVARCHAR, OrdenProduccion || null)
             .input('ValorReclamo', sql.Decimal(18, 2), ValorReclamo ? parseFloat(ValorReclamo) : null)
             .input('DocumentoTrazabilidad', sql.NVARCHAR, DocumentoTrazabilidad || null)
+            .input('Marca', sql.NVARCHAR, Marca?.trim() || null)
             .query(`
                 UPDATE PQRS_Tickets
                 SET Titulo = @Titulo,
@@ -546,6 +560,7 @@ export const updatePqrsInfo = async (req, res) => {
                     OrdenProduccion = @OrdenProduccion,
                     ValorReclamo = @ValorReclamo,
                     DocumentoTrazabilidad = @DocumentoTrazabilidad,
+                    Marca = @Marca,
                     UpdatedAt = GETDATE()
                 WHERE Id = @Id
             `);

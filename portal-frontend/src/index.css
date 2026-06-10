@@ -4,11 +4,31 @@
 
 * { box-sizing: border-box; }
 
+/* ── Variables de tema (dark por defecto, .light en <html> para modo claro) ── */
+:root {
+  --white-rgb: 255 255 255;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --bg-body: #0f172a;
+  --body-color: #e2e8f0;
+}
+
+.light {
+  /* "white" pasa a ser slate-900: textos y tintes translúcidos se invierten solos */
+  --white-rgb: 15 23 42;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  --bg-body: #eef2f7;
+  --body-color: #1e293b;
+}
+
 body {
   margin: 0;
   font-family: 'Outfit', system-ui, -apple-system, sans-serif;
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--bg-body);
+  color: var(--body-color);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }
@@ -319,3 +339,78 @@ input:focus, select:focus, textarea:focus {
   z-index: 1;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+
+/* ── Modo claro (.light en <html>) ───────────────────────────────────────── */
+
+.light .glass {
+  background: rgba(255, 255, 255, 0.75);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.08);
+}
+
+.light .glass-strong {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(15, 23, 42, 0.10);
+  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.10);
+}
+
+.light .glass-card {
+  background: linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.72) 100%);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 4px 24px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.light .sidebar-panel {
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7fb 100%);
+  border-right-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 4px 0 30px rgba(15, 23, 42, 0.06);
+}
+
+/* Selects nativos: !important vence los style={{ background: '#1e2d3d'/'#0f1923' }} inline */
+.light select,
+.light select option {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+.light .field {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+.light .field::placeholder { color: rgba(71, 85, 105, 0.6); }
+.light .field option { background: #ffffff; }
+
+/* Scrollbar y shimmer */
+.light ::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.18); }
+.light ::-webkit-scrollbar-thumb:hover { background: rgba(15, 23, 42, 0.3); }
+.light .shimmer {
+  background: linear-gradient(90deg, transparent 0%, rgba(15,23,42,0.05) 50%, transparent 100%);
+  background-size: 200% 100%;
+}
+
+/* Orbes/mesh: bajar intensidad para no ensuciar el fondo claro */
+.light .mesh-bg::before,
+.light .mesh-bg::after { opacity: 0.35; }
+.light .bg-orb { opacity: 0.3; }
+
+/* Excepción: texto blanco real sobre botones/avatares con gradiente primary/secondary
+   (en claro, text-white se volvería oscuro sobre el gradiente azul/naranja) */
+.light [class*="bg-gradient-to-"][class*="from-primary"],
+.light [class*="bg-gradient-to-"][class*="from-secondary"] { color: #fff; }
+
+/* Grises hardcodeados que quedan ilegibles sobre fondo claro */
+.light .text-gray-300,
+.light .text-gray-400 { color: #475569; }
+
+/* ── Paneles oscuros reutilizables (con override claro) ──────────────────── */
+.bottom-nav-panel { background: linear-gradient(180deg, #0c1929 0%, #0a1422 100%); }
+.light .bottom-nav-panel {
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7fb 100%);
+  border-top-color: rgba(15, 23, 42, 0.08);
+}
+
+.dark-field-bg { background: #0f1923; }
+.light .dark-field-bg { background: #ffffff; }

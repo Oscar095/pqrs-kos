@@ -12,6 +12,9 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [descripcion, setDescripcion] = useState('');
     const [tipoSolicitudId, setTipoSolicitudId] = useState('');
     const [tiposSolicitud, setTiposSolicitud] = useState([]);
+    const [referencias, setReferencias] = useState([]);
+    const [referenciaId, setReferenciaId] = useState('');
+    const [marca, setMarca] = useState('');
 
     // Externa fields
     const [razonesSociales, setRazonesSociales] = useState([]);
@@ -40,6 +43,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const fileInputRef = useRef(null);
 
     const isDirty = titulo.trim() !== '' || descripcion.trim() !== '' || tipoSolicitudId !== '' ||
+        referenciaId !== '' || marca.trim() !== '' ||
         clienteNombre !== '' || numeroFactura !== '' || valorReclamo !== '' || documentoTrazabilidad !== '' ||
         areaDetecta !== '' || ordenProduccion.trim() !== '' || files.length > 0;
 
@@ -50,11 +54,14 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
     const authHeaders = { Authorization: `Bearer ${localStorage.getItem('token')}` };
 
-    // Load tipos de solicitud
+    // Load tipos de solicitud y referencias (ítems)
     useEffect(() => {
         axios.get(`${API}/configuracion/tipos`, { headers: authHeaders })
             .then(res => setTiposSolicitud(res.data.filter(t => t.IsActive)))
             .catch(() => {});
+        axios.get(`${API}/configuracion/referencias`, { headers: authHeaders })
+            .then(res => setReferencias(res.data.filter(r => r.IsActive)))
+            .catch(() => setReferencias([]));
     }, []);
 
     // Load razones sociales when tipo is Externa
@@ -177,6 +184,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             setError('Debes buscar y validar una Orden de Produccion (OP) antes de crear el registro.');
             return;
         }
+        if (!referenciaId) {
+            setError('El Ítem (Referencia) es obligatorio.');
+            return;
+        }
         setLoading(true);
         setError('');
 
@@ -186,6 +197,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         formData.append('Titulo', titulo);
         formData.append('Descripcion', descripcion);
         formData.append('TipoSolicitudId', tipoSolicitudId);
+        formData.append('ReferenciaId', referenciaId);
+        if (marca.trim()) formData.append('Marca', marca.trim());
         if (valorReclamo) formData.append('ValorReclamo', valorReclamo);
         if (tipo === 'Externa') {
             formData.append('Cliente_Nombre', clienteNombre);
@@ -198,10 +211,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         files.forEach(f => formData.append('attachments', f));
 
         try {
-            await axios.post(`${API}/pqrs`, formData, {
+            const res = await axios.post(`${API}/pqrs`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
             });
-            onSuccess();
+            onSuccess(res.data);
         } catch (err) {
             setError(err.response?.data?.message || 'Error al crear el ticket');
             setLoading(false);
@@ -307,6 +320,43 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                     <option key={t.Id} value={t.Id} style={{ background: '#0f1923' }}>{t.Nombre}</option>
                                 ))}
                             </select>
+                        </div>
+
+                        {/* Ítem (Referencia) */}
+                        <div>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">
+                                Ítem <span className="text-red-400">*</span>
+                            </label>
+                            <select
+                                required
+                                value={referenciaId}
+                                onChange={e => setReferenciaId(e.target.value)}
+                                className={`${inputCls} ${!referenciaId ? 'text-textDim' : ''}`}
+                                style={{ background: '#0f1923' }}
+                            >
+                                <option value="" disabled style={{ background: '#0f1923' }}>
+                                    {referencias.length === 0
+                                        ? '— No hay referencias. Agrégalas en Configuración —'
+                                        : '— Seleccionar referencia del producto —'}
+                                </option>
+                                {referencias.map(r => (
+                                    <option key={r.Id} value={r.Id} style={{ background: '#0f1923' }}>{r.Nombre}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Marca / Cliente */}
+                        <div>
+                            <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">
+                                Marca / Cliente <span className="text-textDim normal-case font-medium tracking-normal">(opcional)</span>
+                            </label>
+                            <input
+                                type="text"
+                                value={marca}
+                                onChange={e => setMarca(e.target.value)}
+                                placeholder="Ej. Marca propia, Cliente XYZ..."
+                                className={inputCls}
+                            />
                         </div>
 
                         {/* Titulo */}

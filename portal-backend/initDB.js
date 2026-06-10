@@ -107,6 +107,9 @@ export const initTables = async () => {
         MotivoDetalleId INT NULL,
         ValorReclamo DECIMAL(18,2) NULL,
         DocumentoTrazabilidad NVARCHAR(200) NULL,
+        Consecutivo INT NULL,
+        ReferenciaId INT NULL,
+        Marca NVARCHAR(100) NULL,
         AssignedToUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NULL,
         CreatedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id) NULL,
         CreatedAt DATETIME DEFAULT GETDATE(),
@@ -401,6 +404,67 @@ export const initTables = async () => {
       ALTER TABLE PQRS_BaseCapa
         ADD CONSTRAINT FK_BaseCapa_UltimoSeguimiento
         FOREIGN KEY (UltimoSeguimientoId) REFERENCES PQRS_BaseCapaSeguimientos(Id);
+    `);
+
+    // ── Referencias (Ítems) + Consecutivo por tipo + Marca ────────────────────
+
+    // Catálogo de Referencias (ítems de producto)
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Referencias' AND xtype='U')
+      CREATE TABLE PQRS_Referencias (
+        Id INT PRIMARY KEY IDENTITY(1,1),
+        Nombre NVARCHAR(100) NOT NULL,
+        Descripcion NVARCHAR(255),
+        IsActive BIT DEFAULT 1,
+        CreatedAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    // Migration: Add Consecutivo column to PQRS_Tickets
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Tickets' AND COLUMN_NAME='Consecutivo')
+        ALTER TABLE PQRS_Tickets ADD Consecutivo INT NULL;
+    `);
+
+    // Migration: Add ReferenciaId column to PQRS_Tickets
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Tickets' AND COLUMN_NAME='ReferenciaId')
+        ALTER TABLE PQRS_Tickets ADD ReferenciaId INT NULL;
+    `);
+
+    // Migration: Add Marca column to PQRS_Tickets
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='PQRS_Tickets' AND COLUMN_NAME='Marca')
+        ALTER TABLE PQRS_Tickets ADD Marca NVARCHAR(100) NULL;
+    `);
+
+    // FK ReferenciaId → PQRS_Referencias
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name='FK_Tickets_Referencia')
+        ALTER TABLE PQRS_Tickets
+          ADD CONSTRAINT FK_Tickets_Referencia FOREIGN KEY (ReferenciaId) REFERENCES PQRS_Referencias(Id);
+    `);
+
+    // Backfill: renumera los tickets existentes por tipo según orden de creación.
+    // Solo corre cuando hay filas sin consecutivo (una única vez tras agregar la columna);
+    // después los códigos publicados no se vuelven a renumerar.
+    await pool.request().query(`
+      IF EXISTS (SELECT 1 FROM PQRS_Tickets WHERE Consecutivo IS NULL)
+      BEGIN
+        ;WITH cte AS (
+          SELECT Id, ROW_NUMBER() OVER (PARTITION BY Tipo ORDER BY CreatedAt ASC, Id ASC) AS rn
+          FROM PQRS_Tickets
+        )
+        UPDATE t SET Consecutivo = cte.rn
+        FROM PQRS_Tickets t INNER JOIN cte ON t.Id = cte.Id;
+      END
+    `);
+
+    // Índice único filtrado: garantiza que no haya consecutivos duplicados por tipo
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='UX_Tickets_Tipo_Consecutivo')
+        CREATE UNIQUE INDEX UX_Tickets_Tipo_Consecutivo
+          ON PQRS_Tickets (Tipo, Consecutivo) WHERE Consecutivo IS NOT NULL;
     `);
 
     console.log('Database schema initialization complete.');

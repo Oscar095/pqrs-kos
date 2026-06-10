@@ -24,13 +24,12 @@ const BottomNav = ({ navItems, activeTab, setActiveTab }) => {
             )}
 
             <nav
-                className="fixed bottom-0 left-0 right-0 z-40 lg:hidden flex items-stretch border-t border-white/[0.08]"
-                style={{ background: 'linear-gradient(180deg, #0c1929 0%, #0a1422 100%)', paddingBottom: 'env(safe-area-inset-bottom)' }}
+                className="fixed bottom-0 left-0 right-0 z-40 lg:hidden flex items-stretch border-t border-white/[0.08] bottom-nav-panel"
+                style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             >
                 {/* Overflow popover */}
                 {showMore && overflowItems.length > 0 && (
-                    <div className="absolute bottom-full left-0 right-0 glass-card rounded-t-2xl border border-white/10 border-b-0 p-2 shadow-2xl"
-                        style={{ background: 'linear-gradient(180deg, #0c1929 0%, #0a1422 100%)' }}>
+                    <div className="absolute bottom-full left-0 right-0 glass-card rounded-t-2xl border border-white/10 border-b-0 p-2 shadow-2xl bottom-nav-panel">
                         <div className="grid grid-cols-3 gap-1">
                             {overflowItems.map(item => {
                                 const Icon = item.icon;

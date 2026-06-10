@@ -137,8 +137,7 @@ const SearchableSelect = ({
                     onKeyDown={onKeyDown}
                     placeholder={loading ? loadingText : placeholder}
                     disabled={disabled || loading}
-                    className={`${inputCls} pr-10 ${!value && !isOpen ? 'text-textDim' : ''}`}
-                    style={{ background: '#0f1923' }}
+                    className={`${inputCls} pr-10 dark-field-bg ${!value && !isOpen ? 'text-textDim' : ''}`}
                     autoComplete="off"
                 />
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
@@ -152,8 +151,7 @@ const SearchableSelect = ({
             {isOpen && !loading && (
                 <ul
                     ref={listRef}
-                    className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto rounded-xl border border-white/10 shadow-lg"
-                    style={{ background: '#0f1923' }}
+                    className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto rounded-xl border border-white/10 shadow-lg dark-field-bg"
                 >
                     {filtered.length === 0 ? (
                         <li className="px-4 py-3 text-textDim text-sm flex items-center gap-2">
