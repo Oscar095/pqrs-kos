@@ -390,3 +390,66 @@ export const deleteAprobador = async (req, res) => {
         res.status(500).json({ message: 'Error al eliminar aprobador' });
     }
 };
+
+// ── REFERENCIAS (Ítems) ──────────────────────────────────────────────────────
+
+export const getReferencias = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const result = await pool.request().query(
+            `SELECT Id, Nombre, Descripcion, IsActive FROM PQRS_Referencias WHERE IsActive=1 ORDER BY Nombre`
+        );
+        res.json(result.recordset);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al obtener referencias' });
+    }
+};
+
+export const createReferencia = async (req, res) => {
+    const { Nombre, Descripcion } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        const result = await pool.request()
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('Descripcion', sql.NVarChar, Descripcion?.trim() || null)
+            .query(`INSERT INTO PQRS_Referencias (Nombre, Descripcion)
+                    OUTPUT INSERTED.Id, INSERTED.Nombre, INSERTED.Descripcion, INSERTED.IsActive
+                    VALUES (@Nombre, @Descripcion)`);
+        res.status(201).json(result.recordset[0]);
+    } catch (e) {
+        res.status(500).json({ message: 'Error al crear referencia' });
+    }
+};
+
+export const updateReferencia = async (req, res) => {
+    const { id } = req.params;
+    const { Nombre, Descripcion, IsActive } = req.body;
+    if (!Nombre?.trim()) return res.status(400).json({ message: 'El nombre es requerido' });
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .input('Nombre', sql.NVarChar, Nombre.trim())
+            .input('Descripcion', sql.NVarChar, Descripcion?.trim() || null)
+            .input('IsActive', sql.Bit, IsActive ?? 1)
+            .query(`UPDATE PQRS_Referencias SET Nombre=@Nombre, Descripcion=@Descripcion, IsActive=@IsActive WHERE Id=@Id`);
+        res.json({ message: 'Actualizado correctamente' });
+    } catch (e) {
+        res.status(500).json({ message: 'Error al actualizar referencia' });
+    }
+};
+
+export const deleteReferencia = async (req, res) => {
+    const { id } = req.params;
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('Id', sql.Int, id)
+            .query(`DELETE FROM PQRS_Referencias WHERE Id=@Id`);
+        res.json({ message: 'Eliminado correctamente' });
+    } catch (e) {
+        if (e.number === 547) return res.status(409).json({ message: 'No se puede eliminar porque tiene registros asociados' });
+        res.status(500).json({ message: 'Error al eliminar referencia' });
+    }
+};

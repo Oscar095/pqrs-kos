@@ -5,10 +5,12 @@ import {
     LogOut, LayoutDashboard, AlertTriangle, CheckCircle,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
     ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
-    Settings, LineChart, ShieldCheck, FileImage, Layers
+    Settings, LineChart, ShieldCheck, FileImage, Layers, Sun, Moon
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
+import { ticketCode } from './utils/ticketCode';
+import { useTheme } from './hooks/useTheme';
 import PqrsDetail from './PqrsDetail';
 import UsersAdmin from './UsersAdmin';
 import Configuracion from './Configuracion';
@@ -42,6 +44,7 @@ const Dashboard = ({ user, onLogout }) => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [selectedMonth, setSelectedMonth] = useState('all');
     const [pendingSort, setPendingSort] = useState({ col: 'dias', dir: 'desc' });
+    const [theme, toggleTheme] = useTheme();
 
     const [searchParams] = useSearchParams();
 
@@ -103,7 +106,8 @@ const Dashboard = ({ user, onLogout }) => {
         if (!searchQuery) return true;
         const q = searchQuery.toLowerCase();
         return t.Titulo?.toLowerCase().includes(q) || t.Estado?.toLowerCase().includes(q) ||
-            t.Tipo?.toLowerCase().includes(q) || String(t.Id).includes(q);
+            t.Tipo?.toLowerCase().includes(q) || String(t.Id).includes(q) ||
+            ticketCode(t).toLowerCase().includes(q);
     });
 
     // Tickets filtrados por mes para el dashboard (no afecta las listas Interna/Externa)
@@ -293,6 +297,13 @@ const Dashboard = ({ user, onLogout }) => {
                     </div>
 
                     <div className="flex items-center gap-3">
+                        <button
+                            onClick={toggleTheme}
+                            title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                            className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-textMuted hover:text-white hover:border-primary/30 transition-colors flex-shrink-0"
+                        >
+                            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                        </button>
                         {activeTab === 'dashboard' && (
                             <div className="relative">
                                 <CalendarDays className="w-4 h-4 text-textMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -427,7 +438,7 @@ const Dashboard = ({ user, onLogout }) => {
                                                     <div className={`w-2 h-2 rounded-full flex-shrink-0 ${getSlaIndicator(t.Prioridad, t.Estado)}`}></div>
                                                     <div className="flex-1 min-w-0">
                                                         <p className="text-sm font-semibold text-white group-hover:text-primary transition-colors truncate">
-                                                            <span className="text-textDim font-mono mr-1.5">#{t.Id}</span>
+                                                            <span className="text-textDim font-mono mr-1.5">{ticketCode(t)}</span>
                                                             {t.Titulo}
                                                         </p>
                                                         <p className="text-xs text-textDim mt-0.5">
@@ -489,7 +500,7 @@ const Dashboard = ({ user, onLogout }) => {
                                                 <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 ${getSlaIndicator(t.Prioridad, t.Estado)}`} />
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-2 mb-1">
-                                                        <span className="text-primary font-mono text-xs font-bold">#{t.Id}</span>
+                                                        <span className="text-primary font-mono text-xs font-bold">{ticketCode(t)}</span>
                                                         <p className="text-sm font-semibold text-white truncate">{t.Titulo}</p>
                                                     </div>
                                                     <p className="text-xs text-textDim">{t.Prioridad} · {calcDias(t)}d abierto</p>
@@ -532,7 +543,7 @@ const Dashboard = ({ user, onLogout }) => {
                                                         onClick={() => setSelectedTicketId(t.Id)}
                                                         className="hover:bg-white/[0.03] transition-colors cursor-pointer group"
                                                     >
-                                                        <td className="px-5 py-3 text-sm font-bold text-primary font-mono">#{t.Id}</td>
+                                                        <td className="px-5 py-3 text-sm font-bold text-primary font-mono">{ticketCode(t)}</td>
                                                         <td className="px-5 py-3 text-sm font-medium text-textMain max-w-xs truncate group-hover:text-white transition-colors" title={t.Titulo}>
                                                             {t.Titulo}
                                                         </td>
@@ -588,7 +599,7 @@ const Dashboard = ({ user, onLogout }) => {
                                             <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 ${getSlaIndicator(ticket.Prioridad, ticket.Estado)}`} />
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center gap-2 mb-1">
-                                                    <span className="text-primary font-mono text-xs font-bold">#{ticket.Id}</span>
+                                                    <span className="text-primary font-mono text-xs font-bold">{ticketCode(ticket)}</span>
                                                     <p className="text-sm font-semibold text-white truncate">{ticket.Titulo}</p>
                                                 </div>
                                                 <p className="text-xs text-textDim truncate">
@@ -643,7 +654,7 @@ const Dashboard = ({ user, onLogout }) => {
                                                     onClick={() => setSelectedTicketId(ticket.Id)}
                                                     className="hover:bg-white/[0.03] transition-colors cursor-pointer group"
                                                 >
-                                                    <td className="px-5 py-4 text-sm font-bold text-primary font-mono">#{ticket.Id}</td>
+                                                    <td className="px-5 py-4 text-sm font-bold text-primary font-mono">{ticketCode(ticket)}</td>
                                                     <td className="px-5 py-4 text-sm text-textMuted">
                                                         {activeTab === 'externas'
                                                             ? (ticket.Cliente_Nombre || <span className="text-textDim italic">—</span>)
@@ -702,7 +713,11 @@ const Dashboard = ({ user, onLogout }) => {
                 <PqrsForm
                     tipoDefault={showFormTipo}
                     onClose={() => setShowForm(false)}
-                    onSuccess={() => { setShowForm(false); fetchTickets(); }}
+                    onSuccess={(data) => {
+                        setShowForm(false);
+                        fetchTickets();
+                        if (data?.codigo) alert(`PQRS ${data.codigo} creada exitosamente`);
+                    }}
                 />
             )}
             {selectedTicketId && (

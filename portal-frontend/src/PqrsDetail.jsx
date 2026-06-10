@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
 import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil, AlertTriangle } from 'lucide-react';
+import { ticketCode } from './utils/ticketCode';
 
 const API = '/api';
 const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -43,7 +44,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
 
     // Edit PQRS info
     const [showEditModal, setShowEditModal] = useState(false);
-    const [editForm, setEditForm] = useState({ Titulo: '', Descripcion: '', Prioridad: 'Media', Cliente_Nombre: '', NumeroFactura: '', AreaDetecta: '', OrdenProduccion: '', ValorReclamo: '', DocumentoTrazabilidad: '' });
+    const [editForm, setEditForm] = useState({ Titulo: '', Descripcion: '', Prioridad: 'Media', Cliente_Nombre: '', NumeroFactura: '', AreaDetecta: '', OrdenProduccion: '', ValorReclamo: '', DocumentoTrazabilidad: '', Marca: '' });
     const [savingEdit, setSavingEdit] = useState(false);
     const [isDirty, setIsDirty] = useState(false);
 
@@ -173,6 +174,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
             OrdenProduccion: ticket.OrdenProduccion || '',
             ValorReclamo: ticket.ValorReclamo ?? '',
             DocumentoTrazabilidad: ticket.DocumentoTrazabilidad || '',
+            Marca: ticket.Marca || '',
         });
         setIsDirty(false);
         setShowEditModal(true);
@@ -204,7 +206,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     };
 
     const handleDeletePqrs = async () => {
-        if (!window.confirm(`¿Estás seguro de eliminar permanentemente la PQRS #${ticketId}?\n\nEsta acción eliminará el ticket, todo su historial, adjuntos y planes de acción. No se puede deshacer.`)) return;
+        if (!window.confirm(`¿Estás seguro de eliminar permanentemente la PQRS ${ticketCode(ticket)}?\n\nEsta acción eliminará el ticket, todo su historial, adjuntos y planes de acción. No se puede deshacer.`)) return;
         try {
             await axios.delete(`${API}/pqrs/${ticketId}`, { headers: authHdr() });
             if (onUpdate) onUpdate();
@@ -301,7 +303,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                 <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-white/5 flex justify-between items-start gap-2">
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 mb-1">
-                            <span className="text-textDim font-mono text-xs sm:text-sm">#{ticket.Id}</span>
+                            <span className="text-textDim font-mono text-xs sm:text-sm" title={`Id interno #${ticket.Id}`}>{ticketCode(ticket)}</span>
                             <span className={`px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-semibold border flex-shrink-0 ${
                                 ticket.Tipo === 'Interna' ? 'bg-sky-500/10 text-sky-400 border-sky-500/20' : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
                             }`}>
@@ -425,6 +427,8 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 <dl className="space-y-3 text-sm">
                                     {[
                                         { label: 'Razon Social', val: ticket.Cliente_Nombre },
+                                        { label: 'Ítem', val: ticket.ReferenciaNombre },
+                                        { label: 'Marca/Cliente', val: ticket.Marca },
                                         { label: 'Numero de Factura', val: ticket.NumeroFactura },
                                         { label: 'Valor del Reclamo', val: ticket.ValorReclamo != null ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(ticket.ValorReclamo) : null },
                                         { label: 'Documento de Trazabilidad', val: ticket.DocumentoTrazabilidad },
@@ -446,6 +450,8 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                 <dl className="space-y-3 text-sm">
                                     {[
                                         { label: 'Area que Detecta', val: ticket.AreaDetecta },
+                                        { label: 'Ítem', val: ticket.ReferenciaNombre },
+                                        { label: 'Marca/Cliente', val: ticket.Marca },
                                         { label: 'Orden de Produccion', val: ticket.OrdenProduccion },
                                         { label: 'Valor del Reclamo', val: ticket.ValorReclamo != null ? new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(ticket.ValorReclamo) : null },
                                     ].map(({ label, val }) => (
@@ -824,6 +830,16 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                     <option value="Media" style={{ background: '#1e2d3d' }}>Media</option>
                                     <option value="Baja" style={{ background: '#1e2d3d' }}>Baja</option>
                                 </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-textMuted mb-1.5">Marca / Cliente</label>
+                                <input
+                                    type="text"
+                                    value={editForm.Marca}
+                                    onChange={e => handleEditChange('Marca', e.target.value)}
+                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
+                                    placeholder="Marca o cliente (opcional)"
+                                />
                             </div>
                             {ticket.Tipo === 'Externa' && (
                                 <>

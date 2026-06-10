@@ -7,6 +7,7 @@ import {
     getAreas, createArea, updateArea, deleteArea,
     getTiposDefecto, createTipoDefecto, updateTipoDefecto, deleteTipoDefecto,
     getAprobadores, createAprobador, updateAprobador, deleteAprobador,
+    getReferencias, createReferencia, updateReferencia, deleteReferencia,
 } from '../controllers/configuracionController.js';
 
 const router = express.Router();
@@ -50,5 +51,11 @@ router.get('/aprobadores', getAprobadores);
 router.post('/aprobadores', adminOnly, createAprobador);
 router.put('/aprobadores/:id', adminOnly, updateAprobador);
 router.delete('/aprobadores/:id', adminOnly, deleteAprobador);
+
+// Referencias (Ítems)
+router.get('/referencias', getReferencias);
+router.post('/referencias', adminOnly, createReferencia);
+router.put('/referencias/:id', adminOnly, updateReferencia);
+router.delete('/referencias/:id', adminOnly, deleteReferencia);
 
 export default router;
