@@ -92,7 +92,7 @@ export const initTables = async () => {
       CREATE TABLE PQRS_Tickets (
         Id INT PRIMARY KEY IDENTITY(1,1),
         Tipo NVARCHAR(50) NOT NULL CHECK (Tipo IN ('Interna', 'Externa')),
-        Estado NVARCHAR(50) NOT NULL DEFAULT 'Abierto' CHECK (Estado IN ('Abierto', 'En Revisión', 'Resuelto', 'Cerrado')),
+        Estado NVARCHAR(50) NOT NULL DEFAULT 'Abierto' CHECK (Estado IN ('Abierto', 'En Revision', 'En Progreso', 'Resuelto', 'Cerrado')),
         Prioridad NVARCHAR(50) NOT NULL DEFAULT 'Media' CHECK (Prioridad IN ('Alta', 'Media', 'Baja')),
         Titulo NVARCHAR(200) NOT NULL,
         Descripcion NVARCHAR(MAX) NOT NULL,
@@ -116,6 +116,34 @@ export const initTables = async () => {
         UpdatedAt DATETIME DEFAULT GETDATE(),
         ClosedAt DATETIME NULL
       );
+    `);
+
+    // Migration: normalize accented 'En Revisión' rows to 'En Revision' (matches the
+    // frontend, which never used the accent) and widen the Estado CHECK constraint to
+    // also allow 'En Progreso' (for existing DBs created before these states existed)
+    await pool.request().query(`
+      UPDATE PQRS_Tickets SET Estado = 'En Revision' WHERE Estado = N'En Revisión';
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints cc
+        JOIN sys.tables t ON cc.parent_object_id = t.object_id
+        WHERE t.name = 'PQRS_Tickets' AND cc.definition LIKE '%En Progreso%'
+      )
+      BEGIN
+        DECLARE @oldConstraint NVARCHAR(200);
+        SELECT @oldConstraint = cc.name
+        FROM sys.check_constraints cc
+        JOIN sys.tables t ON cc.parent_object_id = t.object_id
+        JOIN sys.columns col ON col.object_id = t.object_id AND col.column_id = cc.parent_column_id
+        WHERE t.name = 'PQRS_Tickets' AND col.name = 'Estado';
+
+        IF @oldConstraint IS NOT NULL
+          EXEC('ALTER TABLE PQRS_Tickets DROP CONSTRAINT [' + @oldConstraint + ']');
+
+        ALTER TABLE PQRS_Tickets ADD CONSTRAINT CK_PQRS_Tickets_Estado
+          CHECK (Estado IN ('Abierto', 'En Revision', 'En Progreso', 'Resuelto', 'Cerrado'));
+      END
     `);
 
     // Create PQRS_History Table

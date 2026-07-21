@@ -14,7 +14,30 @@
       "Bash(npm install:*)",
       "Bash(node -e \"const l = require\\(''lucide-react''\\); console.log\\(''MoreHorizontal:'', !!l.MoreHorizontal, ''SlidersHorizontal:'', !!l.SlidersHorizontal\\)\")",
       "Bash(find /c/Users/oscaro/pqrs-kos/portal-frontend/src /c/Users/oscaro/pqrs-kos/portal-backend -type f \\\\\\(-name *.tsx -o -name *.ts -o -name *.jsx -o -name *.js \\\\\\))",
-      "Bash(xargs wc:*)"
+      "Bash(xargs wc:*)",
+      "Bash(node --check initDB.js)",
+      "Bash(npx eslint *)",
+      "Bash(git stash *)",
+      "Skill(dataviz)",
+      "Bash(node \"C:\\\\Users\\\\oscaro\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\bundled-skills\\\\2.1.212\\\\b69c58a343fd8040d307be2cea4b5a56\\\\dataviz\\\\scripts\\\\validate_palette.js\" \"#0ea5e9,#8b5cf6\" --mode dark --surface \"#0f1923\")",
+      "Bash(node \"C:\\\\Users\\\\oscaro\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\bundled-skills\\\\2.1.212\\\\b69c58a343fd8040d307be2cea4b5a56\\\\dataviz\\\\scripts\\\\validate_palette.js\" \"#0284c7,#8b5cf6\" --mode dark --surface \"#0f1923\")",
+      "Bash(node \"C:\\\\Users\\\\oscaro\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\bundled-skills\\\\2.1.212\\\\b69c58a343fd8040d307be2cea4b5a56\\\\dataviz\\\\scripts\\\\validate_palette.js\" \"#0284c7,#8b5cf6\" --mode light --surface \"#ffffff\")",
+      "Bash(node \"C:\\\\Users\\\\oscaro\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\bundled-skills\\\\2.1.212\\\\b69c58a343fd8040d307be2cea4b5a56\\\\dataviz\\\\scripts\\\\validate_palette.js\" \"#009FE3,#F28C30\" --mode dark --surface \"#0f1923\")",
+      "Bash(node \"C:\\\\Users\\\\oscaro\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\bundled-skills\\\\2.1.212\\\\b69c58a343fd8040d307be2cea4b5a56\\\\dataviz\\\\scripts\\\\validate_palette.js\" \"#009FE3,#F28C30\" --mode light --surface \"#ffffff\")",
+      "Bash(node \"C:\\\\Users\\\\oscaro\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\bundled-skills\\\\2.1.212\\\\b69c58a343fd8040d307be2cea4b5a56\\\\dataviz\\\\scripts\\\\validate_palette.js\" \"#009FE3,#d97518\" --mode dark --surface \"#0f1923\")",
+      "Bash(node \"C:\\\\Users\\\\oscaro\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\bundled-skills\\\\2.1.212\\\\b69c58a343fd8040d307be2cea4b5a56\\\\dataviz\\\\scripts\\\\validate_palette.js\" \"#009FE3,#d97518\" --mode light --surface \"#ffffff\")",
+      "Bash(xxd)",
+      "Bash(mkdir -p /tmp/eslinttest)",
+      "Bash(cat)",
+      "Bash(rm src/__test_icon.jsx)",
+      "Skill(run)",
+      "Bash(echo \"---\")",
+      "Bash(ls /c/Users/oscaro/pqrs-kos/.claude/skills)",
+      "Bash(echo \"no skills dir\")",
+      "Read(//tmp/**)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5183/ --max-time 2)",
+      "Bash(powershell.exe *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" --max-time 2 http://localhost:5183/)"
     ]
   }
 }

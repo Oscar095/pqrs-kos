@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import {
-    LogOut, LayoutDashboard, AlertTriangle, CheckCircle,
+    LogOut, LayoutDashboard,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
     ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
-    Settings, LineChart, ShieldCheck, FileImage, Layers, Sun, Moon
+    Settings, LineChart, ShieldCheck, FileImage, Layers, Sun, Moon, SlidersHorizontal
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
@@ -19,8 +19,12 @@ import Evidencias from './Evidencias';
 import PlanesDeAccion from './PlanesDeAccion';
 import BaseCapa from './BaseCapa';
 import BottomNav from './BottomNav';
+import MonthlyTrendChart from './components/MonthlyTrendChart';
 
 const API = '/api';
+const ESTADOS = ['Abierto', 'En Revision', 'En Progreso', 'Resuelto', 'Cerrado'];
+const selectStyle = { background: 'rgba(255,255,255,0.05)' };
+const optionStyle = { background: '#1e2d3d' };
 
 const Dashboard = ({ user, onLogout }) => {
     const [activeTab, setActiveTab] = useState(() => {
@@ -42,11 +46,32 @@ const Dashboard = ({ user, onLogout }) => {
     const [selectedTicketId, setSelectedTicketId] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [selectedMonth, setSelectedMonth] = useState('all');
+    const [selectedMonth, setSelectedMonth] = useState(() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    });
     const [pendingSort, setPendingSort] = useState({ col: 'dias', dir: 'desc' });
     const [theme, toggleTheme] = useTheme();
 
+    const [showFilters, setShowFilters] = useState(false);
+    const [filterCliente, setFilterCliente] = useState('');
+    const [filterEstados, setFilterEstados] = useState([]);
+    const [filterFechaDesde, setFilterFechaDesde] = useState('');
+    const [filterFechaHasta, setFilterFechaHasta] = useState('');
+    const [estadoDropdownOpen, setEstadoDropdownOpen] = useState(false);
+    const estadoDropdownRef = useRef(null);
+
     const [searchParams] = useSearchParams();
+
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (estadoDropdownRef.current && !estadoDropdownRef.current.contains(e.target)) {
+                setEstadoDropdownOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     // Al cargar la app con ?ticket=<id> en la URL, abre ese ticket automáticamente
     useEffect(() => {
@@ -80,8 +105,25 @@ const Dashboard = ({ user, onLogout }) => {
         return opts;
     })();
 
+    // Ultimos 6 meses (mas antiguo -> mas reciente) para la tendencia mensual
+    const trendMonths = (() => {
+        const opts = [];
+        const now = new Date();
+        for (let i = 5; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const label = d.toLocaleDateString('es-CO', { month: 'short' });
+            opts.push({ key, label: label.charAt(0).toUpperCase() + label.slice(1).replace('.', '') });
+        }
+        return opts;
+    })();
+
     useEffect(() => {
         if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones', 'evidencias', 'base_capa'].includes(activeTab)) fetchTickets();
+        setFilterCliente('');
+        setFilterEstados([]);
+        setFilterFechaDesde('');
+        setFilterFechaHasta('');
     }, [activeTab]);
 
     const fetchTickets = async () => {
@@ -102,12 +144,42 @@ const Dashboard = ({ user, onLogout }) => {
         }
     };
 
+    const clienteOptions = useMemo(() => {
+        const set = new Set(tickets.map(t => t.Cliente_Nombre).filter(Boolean));
+        return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }, [tickets]);
+
+    const activeFilterCount = (filterCliente ? 1 : 0) + (filterEstados.length > 0 ? 1 : 0) +
+        (filterFechaDesde ? 1 : 0) + (filterFechaHasta ? 1 : 0);
+
+    const toggleFilterEstado = (estado) => {
+        setFilterEstados(prev => prev.includes(estado) ? prev.filter(e => e !== estado) : [...prev, estado]);
+    };
+
+    const clearFilters = () => {
+        setFilterCliente('');
+        setFilterEstados([]);
+        setFilterFechaDesde('');
+        setFilterFechaHasta('');
+    };
+
     const filteredTickets = tickets.filter(t => {
-        if (!searchQuery) return true;
-        const q = searchQuery.toLowerCase();
-        return t.Titulo?.toLowerCase().includes(q) || t.Estado?.toLowerCase().includes(q) ||
-            t.Tipo?.toLowerCase().includes(q) || String(t.Id).includes(q) ||
-            ticketCode(t).toLowerCase().includes(q);
+        if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            const matchesSearch = t.Titulo?.toLowerCase().includes(q) || t.Estado?.toLowerCase().includes(q) ||
+                t.Tipo?.toLowerCase().includes(q) || String(t.Id).includes(q) ||
+                ticketCode(t).toLowerCase().includes(q);
+            if (!matchesSearch) return false;
+        }
+        if (filterCliente && t.Cliente_Nombre !== filterCliente) return false;
+        if (filterEstados.length > 0 && !filterEstados.includes(t.Estado)) return false;
+        if (filterFechaDesde && new Date(t.CreatedAt) < new Date(filterFechaDesde)) return false;
+        if (filterFechaHasta) {
+            const hasta = new Date(filterFechaHasta);
+            hasta.setHours(23, 59, 59, 999);
+            if (new Date(t.CreatedAt) > hasta) return false;
+        }
+        return true;
     });
 
     // Tickets filtrados por mes para el dashboard (no afecta las listas Interna/Externa)
@@ -123,9 +195,34 @@ const Dashboard = ({ user, onLogout }) => {
         total: allTickets.length,
         abiertos: allTickets.filter(t => t.Estado === 'Abierto').length,
         enRevision: allTickets.filter(t => t.Estado === 'En Revision').length,
+        enProgreso: allTickets.filter(t => t.Estado === 'En Progreso').length,
         altaPrioridad: allTickets.filter(t => t.Prioridad === 'Alta' && t.Estado !== 'Cerrado').length,
         resueltos: allTickets.filter(t => t.Estado === 'Resuelto' || t.Estado === 'Cerrado').length,
     };
+
+    // Desglose de estados del mes seleccionado, separado por Tipo (Externa / Interna)
+    const statsPorTipo = (tipo) => {
+        const list = allTickets.filter(t => t.Tipo === tipo);
+        const porEstado = Object.fromEntries(ESTADOS.map(e => [e, list.filter(t => t.Estado === e).length]));
+        return { total: list.length, porEstado };
+    };
+    const statsExternas = statsPorTipo('Externa');
+    const statsInternas = statsPorTipo('Interna');
+
+    // Tendencia mensual (ultimos 6 meses) de PQRS Externas vs Internas — no depende del mes seleccionado
+    const trendData = trendMonths.map(m => {
+        const monthTickets = tickets.filter(t => {
+            const d = new Date(t.CreatedAt);
+            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            return key === m.key;
+        });
+        return {
+            key: m.key,
+            label: m.label,
+            externa: monthTickets.filter(t => t.Tipo === 'Externa').length,
+            interna: monthTickets.filter(t => t.Tipo === 'Interna').length,
+        };
+    });
 
     const calcDias = (ticket) => {
         const start = new Date(ticket.CreatedAt);
@@ -153,6 +250,7 @@ const Dashboard = ({ user, onLogout }) => {
         const map = {
             'Abierto': 'bg-white/5 text-gray-300 border-white/10',
             'En Revision': 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+            'En Progreso': 'bg-violet-500/10 text-violet-400 border-violet-500/20',
             'Resuelto': 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
             'Cerrado': 'bg-sky-500/10 text-sky-400 border-sky-500/20',
         };
@@ -184,6 +282,7 @@ const Dashboard = ({ user, onLogout }) => {
     const distribution = [
         { label: 'Abiertos', count: stats.abiertos, color: 'bg-gray-500', pct: (stats.abiertos / distTotal * 100) },
         { label: 'En Revision', count: stats.enRevision, color: 'bg-slaWarning', pct: (stats.enRevision / distTotal * 100) },
+        { label: 'En Progreso', count: stats.enProgreso, color: 'bg-violet-500', pct: (stats.enProgreso / distTotal * 100) },
         { label: 'Resueltos', count: stats.resueltos, color: 'bg-slaSafe', pct: (stats.resueltos / distTotal * 100) },
     ];
 
@@ -333,6 +432,20 @@ const Dashboard = ({ user, onLogout }) => {
                                 />
                             </div>
                         )}
+                        {isListTab && (
+                            <button
+                                onClick={() => setShowFilters(prev => !prev)}
+                                title="Filtros"
+                                className={`relative p-2.5 rounded-xl border transition-colors flex-shrink-0 ${showFilters ? 'bg-primary/20 text-primary border-primary/30' : 'bg-white/5 text-textMuted border-white/10 hover:text-white hover:border-primary/30'}`}
+                            >
+                                <SlidersHorizontal className="w-4 h-4" />
+                                {activeFilterCount > 0 && (
+                                    <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-primary text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                                        {activeFilterCount}
+                                    </span>
+                                )}
+                            </button>
+                        )}
                         {isListTab && user.roleId !== 4 && (
                             <button
                                 onClick={() => openForm(activeTab === 'externas' ? 'Externa' : 'Interna')}
@@ -380,11 +493,11 @@ const Dashboard = ({ user, onLogout }) => {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                                <StatsCard label="Total PQRS" value={stats.total} icon={BarChart3} gradient="from-primary/20 to-primary/5" iconColor="text-primary" accentClass="accent-blue" />
-                                <StatsCard label="En Revision" value={stats.enRevision} icon={Clock} gradient="from-slaWarning/20 to-slaWarning/5" iconColor="text-slaWarning" accentClass="accent-orange" />
-                                <StatsCard label="Prioridad Alta" value={stats.altaPrioridad} icon={AlertTriangle} gradient="from-slaDanger/20 to-slaDanger/5" iconColor="text-slaDanger" accentClass="accent-red" pulse={stats.altaPrioridad > 0} />
-                                <StatsCard label="Resueltos" value={stats.resueltos} icon={CheckCircle} gradient="from-slaSafe/20 to-slaSafe/5" iconColor="text-slaSafe" accentClass="accent-green" />
+                            <MonthlyTrendChart data={trendData} />
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                <EstadoBreakdownCard title="PQRS Externas" icon={Building2} iconColor="text-primary" total={statsExternas.total} porEstado={statsExternas.porEstado} />
+                                <EstadoBreakdownCard title="PQRS Internas" icon={Factory} iconColor="text-secondary" total={statsInternas.total} porEstado={statsInternas.porEstado} />
                             </div>
 
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -574,6 +687,92 @@ const Dashboard = ({ user, onLogout }) => {
                     )}
 
                     {/* List Views (Externas / Internas) */}
+                    {isListTab && showFilters && (
+                        <div className="glass-card rounded-2xl p-4 mb-3 flex flex-wrap items-end gap-3">
+                            {activeTab === 'externas' && (
+                                <div className="min-w-[180px]">
+                                    <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Cliente</label>
+                                    <div className="relative">
+                                        <select
+                                            value={filterCliente}
+                                            onChange={e => setFilterCliente(e.target.value)}
+                                            className="w-full pl-3 pr-8 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none cursor-pointer"
+                                            style={selectStyle}
+                                        >
+                                            <option value="" style={optionStyle}>Todos los clientes</option>
+                                            {clienteOptions.map(c => (
+                                                <option key={c} value={c} style={optionStyle}>{c}</option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown className="w-3.5 h-3.5 text-textDim absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="min-w-[200px] relative" ref={estadoDropdownRef}>
+                                <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Estado</label>
+                                <button
+                                    type="button"
+                                    onClick={() => setEstadoDropdownOpen(prev => !prev)}
+                                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white hover:border-primary/30 transition-colors"
+                                >
+                                    <span className={filterEstados.length ? 'text-white' : 'text-textDim'}>
+                                        {filterEstados.length === 0
+                                            ? 'Todos los estados'
+                                            : `${filterEstados.length} seleccionado${filterEstados.length > 1 ? 's' : ''}`}
+                                    </span>
+                                    <ChevronDown className="w-3.5 h-3.5 text-textDim flex-shrink-0" />
+                                </button>
+                                {estadoDropdownOpen && (
+                                    <div className="absolute z-20 mt-1 w-full glass-card border border-white/10 rounded-xl p-2 space-y-0.5 shadow-xl">
+                                        {ESTADOS.map(estado => (
+                                            <label
+                                                key={estado}
+                                                className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/5 cursor-pointer text-sm text-textMuted"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={filterEstados.includes(estado)}
+                                                    onChange={() => toggleFilterEstado(estado)}
+                                                    className="rounded border-white/20 bg-white/5 text-primary focus:ring-primary/50"
+                                                />
+                                                {estado}
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div>
+                                <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Desde</label>
+                                <input
+                                    type="date"
+                                    value={filterFechaDesde}
+                                    onChange={e => setFilterFechaDesde(e.target.value)}
+                                    className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Hasta</label>
+                                <input
+                                    type="date"
+                                    value={filterFechaHasta}
+                                    onChange={e => setFilterFechaHasta(e.target.value)}
+                                    className="px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white"
+                                />
+                            </div>
+
+                            {activeFilterCount > 0 && (
+                                <button
+                                    onClick={clearFilters}
+                                    className="px-3 py-2.5 text-xs text-textDim hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-colors"
+                                >
+                                    Limpiar filtros
+                                </button>
+                            )}
+                        </div>
+                    )}
+
                     {isListTab && (
                         <div className="glass-card rounded-2xl overflow-hidden">
                             {/* CARDS — solo móvil */}
@@ -733,20 +932,37 @@ const Dashboard = ({ user, onLogout }) => {
     );
 };
 
-const StatsCard = ({ label, value, icon: Icon, gradient, iconColor, accentClass, pulse }) => (
-    <div className={`glass-card rounded-2xl p-5 hover-lift cursor-default group accent-line ${accentClass} relative overflow-hidden`}>
-        <div className={`absolute inset-0 bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-500 rounded-2xl`}></div>
-        <div className="relative">
-            <div className="flex items-start justify-between mb-4">
-                <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center group-hover:scale-110 transition-transform duration-300`}>
-                    <Icon className={`w-5 h-5 ${iconColor}`} />
-                </div>
-                {pulse && <div className="w-2.5 h-2.5 rounded-full bg-slaDanger sla-pulse mt-1"></div>}
+const ESTADO_DOT = {
+    'Abierto': 'bg-gray-400',
+    'En Revision': 'bg-amber-400',
+    'En Progreso': 'bg-violet-400',
+    'Resuelto': 'bg-emerald-400',
+    'Cerrado': 'bg-sky-400',
+};
+
+const EstadoBreakdownCard = ({ title, icon, iconColor, total, porEstado }) => {
+    const Icon = icon;
+    return (
+        <div className="glass-card rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Icon className={`w-4 h-4 ${iconColor}`} /> {title}
+                </h3>
+                <span className="text-xs font-bold text-textMuted bg-white/5 px-2.5 py-1 rounded-full">{total} total</span>
             </div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-white animate-count">{value}</h3>
-            <p className="text-sm font-semibold text-textMuted mt-1">{label}</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {ESTADOS.map(estado => (
+                    <div key={estado} className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
+                        <div className="flex items-center gap-1.5 mb-1">
+                            <span className={`w-2 h-2 rounded-full flex-shrink-0 ${ESTADO_DOT[estado]}`}></span>
+                            <span className="text-[10px] text-textDim font-semibold uppercase tracking-wide truncate">{estado}</span>
+                        </div>
+                        <p className="text-lg font-extrabold text-white">{porEstado[estado] || 0}</p>
+                    </div>
+                ))}
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 export default Dashboard;

@@ -261,6 +261,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
         const map = {
             'Abierto': 'bg-white/5 text-gray-400 border-white/10',
             'En Revision': 'bg-slaWarning/10 text-slaWarning border-slaWarning/20',
+            'En Progreso': 'bg-violet-500/10 text-violet-400 border-violet-500/20',
             'Resuelto': 'bg-slaSafe/10 text-slaSafe border-slaSafe/20',
             'Cerrado': 'bg-sky-500/10 text-sky-400 border-sky-500/20',
         };
@@ -360,6 +361,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                     >
                                         <option value="Abierto" style={{ background: '#1e2d3d' }}>Abierto</option>
                                         <option value="En Revision" style={{ background: '#1e2d3d' }}>En Revision</option>
+                                        <option value="En Progreso" style={{ background: '#1e2d3d' }}>En Progreso</option>
                                         <option value="Resuelto" style={{ background: '#1e2d3d' }}>Resuelto</option>
                                         <option value="Cerrado" style={{ background: '#1e2d3d' }}>Cerrado</option>
                                     </select>
