@@ -136,11 +136,14 @@ export const getPqrsList = async (req, res) => {
         const request = pool.request();
 
         let sqlQuery = `
-      SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName, r.Nombre as ReferenciaNombre
+      SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName, r.Nombre as ReferenciaNombre,
+             md.Nombre as MotivoDetalleNombre, mm.Nombre as MotivoMaestroNombre
       FROM PQRS_Tickets t
       LEFT JOIN PQRS_Users u ON t.CreatedByUserId = u.Id
       LEFT JOIN PQRS_Users a ON t.AssignedToUserId = a.Id
       LEFT JOIN PQRS_Referencias r ON t.ReferenciaId = r.Id
+      LEFT JOIN PQRS_MotivosDetalle md ON t.MotivoDetalleId = md.Id
+      LEFT JOIN PQRS_MotivosMaestros mm ON md.MotivoMaestroId = mm.Id
       WHERE 1=1
     `;
 

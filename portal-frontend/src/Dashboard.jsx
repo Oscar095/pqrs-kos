@@ -20,6 +20,7 @@ import PlanesDeAccion from './PlanesDeAccion';
 import BaseCapa from './BaseCapa';
 import BottomNav from './BottomNav';
 import MonthlyTrendChart from './components/MonthlyTrendChart';
+import MotivoDetalleChart from './components/MotivoDetalleChart';
 
 const API = '/api';
 const ESTADOS = ['Abierto', 'En Revision', 'En Progreso', 'Resuelto', 'Cerrado'];
@@ -230,6 +231,38 @@ const Dashboard = ({ user, onLogout }) => {
             interna: monthTickets.filter(t => t.Tipo === 'Interna').length,
         };
     });
+
+    // Clasificacion por Motivo Detalle de las PQRS Externas del mes seleccionado.
+    // El porcentaje se calcula sobre el total de externas del periodo, incluidas
+    // las que aun no tienen motivo asignado, para que la suma siempre de 100%.
+    const motivoDetalleData = useMemo(() => {
+        const externas = allTickets.filter(t => t.Tipo === 'Externa');
+        const total = externas.length;
+        if (total === 0) return { data: [], total: 0 };
+
+        const grupos = new Map();
+        externas.forEach(t => {
+            const detalle = t.MotivoDetalleNombre || null;
+            const key = detalle || '__sin__';
+            if (!grupos.has(key)) {
+                grupos.set(key, {
+                    key,
+                    detalle: detalle || 'Sin motivo asignado',
+                    maestro: detalle ? (t.MotivoMaestroNombre || '') : '',
+                    count: 0,
+                    sinAsignar: !detalle,
+                });
+            }
+            grupos.get(key).count += 1;
+        });
+
+        const data = Array.from(grupos.values())
+            .map(g => ({ ...g, pct: (g.count / total) * 100 }))
+            // Mayor peso primero; "Sin motivo asignado" siempre de ultimo.
+            .sort((a, b) => (a.sinAsignar - b.sinAsignar) || (b.count - a.count));
+
+        return { data, total };
+    }, [allTickets]);
 
     const calcDias = (ticket) => {
         const start = new Date(ticket.CreatedAt);
@@ -502,6 +535,14 @@ const Dashboard = ({ user, onLogout }) => {
 
                             <MonthlyTrendChart data={trendData} />
 
+                            <MotivoDetalleChart
+                                data={motivoDetalleData.data}
+                                total={motivoDetalleData.total}
+                                periodoLabel={selectedMonth === 'all'
+                                    ? 'Todos los meses'
+                                    : (monthOptions.find(m => m.value === selectedMonth)?.label || '')}
+                            />
+
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                                 <EstadoBreakdownCard title="PQRS Externas" icon={Building2} iconColor="text-primary" total={statsExternas.total} porEstado={statsExternas.porEstado} />
                                 <EstadoBreakdownCard title="PQRS Internas" icon={Factory} iconColor="text-secondary" total={statsInternas.total} porEstado={statsInternas.porEstado} />
@@ -699,7 +740,7 @@ const Dashboard = ({ user, onLogout }) => {
                             {activeTab === 'externas' && (
                                 <div className="min-w-[180px]">
                                     <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Cliente</label>
-                                    <SearchableSelect
+                                    <FilterSelect
                                         value={filterCliente}
                                         options={clienteOptions}
                                         onChange={setFilterCliente}
@@ -712,7 +753,7 @@ const Dashboard = ({ user, onLogout }) => {
                             {activeTab === 'internas' && (
                                 <div className="min-w-[180px]">
                                     <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Area</label>
-                                    <SearchableSelect
+                                    <FilterSelect
                                         value={filterArea}
                                         options={areaOptions}
                                         onChange={setFilterArea}
@@ -980,7 +1021,7 @@ const EstadoBreakdownCard = ({ title, icon, iconColor, total, porEstado }) => {
 
 // Selector con busqueda: se escribe libremente y la lista se filtra por
 // palabras clave, en vez de obligar a recorrer un <select> largo.
-const SearchableSelect = ({ value, options, onChange, allLabel, clearTitle }) => {
+const FilterSelect = ({ value, options, onChange, allLabel, clearTitle }) => {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const boxRef = useRef(null);
