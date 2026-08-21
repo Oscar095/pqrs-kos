@@ -25,6 +25,9 @@ import MotivoDetalleChart from './components/MotivoDetalleChart';
 const API = '/api';
 const ESTADOS = ['Abierto', 'En Revision', 'En Progreso', 'Resuelto', 'Cerrado'];
 
+// Porciones con color propio en la torta de motivos; el resto va a "Otros"
+const MAX_PORCIONES = 6;
+
 const Dashboard = ({ user, onLogout }) => {
     const [activeTab, setActiveTab] = useState(() => {
         const mods = user.modules || [];
@@ -232,6 +235,16 @@ const Dashboard = ({ user, onLogout }) => {
         };
     });
 
+    // Orden global y estable de los motivos (sobre TODAS las PQRS, no solo las
+    // del mes): asi un motivo conserva su color al cambiar de mes, en vez de
+    // repintarse segun el puesto que ocupe en el periodo.
+    const motivoColorIndex = useMemo(() => {
+        const nombres = Array.from(new Set(
+            tickets.filter(t => t.Tipo === 'Externa').map(t => t.MotivoDetalleNombre).filter(Boolean)
+        )).sort((a, b) => a.localeCompare(b));
+        return new Map(nombres.map((n, i) => [n, i]));
+    }, [tickets]);
+
     // Clasificacion por Motivo Detalle de las PQRS Externas del mes seleccionado.
     // El porcentaje se calcula sobre el total de externas del periodo, incluidas
     // las que aun no tienen motivo asignado, para que la suma siempre de 100%.
@@ -256,13 +269,47 @@ const Dashboard = ({ user, onLogout }) => {
             grupos.get(key).count += 1;
         });
 
-        const data = Array.from(grupos.values())
-            .map(g => ({ ...g, pct: (g.count / total) * 100 }))
-            // Mayor peso primero; "Sin motivo asignado" siempre de ultimo.
+        const todos = Array.from(grupos.values())
             .sort((a, b) => (a.sinAsignar - b.sinAsignar) || (b.count - a.count));
 
-        return { data, total };
-    }, [allTickets]);
+        // La torta se vuelve ilegible pasadas ~6 porciones: el resto se agrupa
+        // en "Otros motivos" en vez de inventar mas colores.
+        const conMotivo = todos.filter(g => !g.sinAsignar);
+        const sinMotivo = todos.filter(g => g.sinAsignar);
+        const visibles = conMotivo.slice(0, MAX_PORCIONES);
+        const resto = conMotivo.slice(MAX_PORCIONES);
+
+        // Color estable por motivo; si dos visibles caen en la misma ranura,
+        // la segunda toma la siguiente libre para no repetir color en la torta.
+        const usadas = new Set();
+        const asignarColor = (nombre) => {
+            const base = (motivoColorIndex.get(nombre) ?? 0) % MAX_PORCIONES;
+            let slot = base;
+            for (let i = 0; i < MAX_PORCIONES && usadas.has(slot); i++) {
+                slot = (slot + 1) % MAX_PORCIONES;
+            }
+            usadas.add(slot);
+            return `var(--viz-${slot + 1})`;
+        };
+
+        const data = visibles.map(g => ({ ...g, color: asignarColor(g.detalle) }));
+
+        if (resto.length > 0) {
+            data.push({
+                key: '__otros__',
+                detalle: `Otros motivos (${resto.length})`,
+                maestro: '',
+                count: resto.reduce((acc, g) => acc + g.count, 0),
+                color: 'var(--viz-7)',
+            });
+        }
+        sinMotivo.forEach(g => data.push({ ...g, color: 'var(--viz-neutral)' }));
+
+        return {
+            data: data.map(g => ({ ...g, pct: (g.count / total) * 100 })),
+            total,
+        };
+    }, [allTickets, motivoColorIndex]);
 
     const calcDias = (ticket) => {
         const start = new Date(ticket.CreatedAt);

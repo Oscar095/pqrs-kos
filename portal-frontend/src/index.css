@@ -12,6 +12,19 @@
   --text-dim: #64748b;
   --bg-body: #0f172a;
   --body-color: #e2e8f0;
+
+  /* Paleta categorica de graficas, escalonada para la superficie oscura.
+     El orden es fijo: un motivo conserva su color aunque cambie el mes. */
+  --viz-1: #3987e5;
+  --viz-2: #d95926;
+  --viz-3: #199e70;
+  --viz-4: #c98500;
+  --viz-5: #d55181;
+  --viz-6: #008300;
+  --viz-7: #9085e9;
+  --viz-8: #e66767;
+  --viz-neutral: #64748b;
+  --viz-surface: #1a2434;
 }
 
 .light {
@@ -22,6 +35,18 @@
   --text-dim: #64748b;
   --bg-body: #eef2f7;
   --body-color: #1e293b;
+
+  /* Mismos ocho tonos, escalonados para la superficie clara */
+  --viz-1: #2a78d6;
+  --viz-2: #eb6834;
+  --viz-3: #1baf7a;
+  --viz-4: #eda100;
+  --viz-5: #e87ba4;
+  --viz-6: #008300;
+  --viz-7: #4a3aa7;
+  --viz-8: #e34948;
+  --viz-neutral: #94a3b8;
+  --viz-surface: #f7fafc;
 }
 
 body {

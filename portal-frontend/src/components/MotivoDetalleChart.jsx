@@ -1,23 +1,28 @@
 import { useState } from 'react';
 import { PieChart } from 'lucide-react';
 
-// Paleta ciclica para las barras. Se repite si hay mas motivos que colores.
-const COLORS = [
-    'bg-primary',
-    'bg-secondary-dark',
-    'bg-amber-500',
-    'bg-emerald-500',
-    'bg-violet-500',
-    'bg-sky-500',
-    'bg-rose-500',
-    'bg-teal-500',
-];
+const SIZE = 200;          // lado del cuadro SVG
+const RADIUS = 78;         // radio de la linea central del anillo
+const THICKNESS = 30;      // grosor del anillo
+const GAP_PX = 2;          // separacion entre porciones, en px de arco
 
-// Clasificacion de PQRS Externas por motivo detalle, con su peso porcentual.
-// data: [{ key, detalle, maestro, count, pct, sinAsignar }] ya ordenada de mayor a menor.
-// total: base sobre la que se calculan los porcentajes.
+const CIRC = 2 * Math.PI * RADIUS;
+
+// Grafica de torta (anillo) de PQRS Externas por motivo detalle.
+// data: [{ key, detalle, maestro, count, pct, color }] ordenada de mayor a menor.
 const MotivoDetalleChart = ({ data, total, periodoLabel }) => {
     const [hovered, setHovered] = useState(null);
+
+    // Cada porcion se dibuja como un tramo del trazo del circulo. El hueco de 2px
+    // se descuenta del largo del arco para que las porciones no se toquen.
+    const segments = data.reduce((acc, d, i) => {
+        const arc = (d.pct / 100) * CIRC;
+        const offset = i === 0 ? 0 : acc[i - 1].offset + acc[i - 1].arc;
+        acc.push({ ...d, i, arc, offset, dash: Math.max(arc - GAP_PX, 0.5) });
+        return acc;
+    }, []);
+
+    const activo = hovered !== null ? data[hovered] : null;
 
     return (
         <div className="glass-card rounded-2xl p-5">
@@ -25,9 +30,7 @@ const MotivoDetalleChart = ({ data, total, periodoLabel }) => {
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <PieChart className="w-4 h-4 text-primary" /> Motivo Detalle · PQRS Externas
                 </h3>
-                <span className="text-[11px] text-textDim">
-                    {periodoLabel} · {total} PQRS
-                </span>
+                <span className="text-[11px] text-textDim">{periodoLabel}</span>
             </div>
 
             {total === 0 ? (
@@ -36,53 +39,84 @@ const MotivoDetalleChart = ({ data, total, periodoLabel }) => {
                     <p className="text-textMuted text-sm">Sin PQRS externas en este periodo</p>
                 </div>
             ) : (
-                <>
-                    {/* Barra apilada: la composicion completa de un vistazo */}
-                    <div className="flex h-3 rounded-full overflow-hidden bg-white/5 mt-4 mb-4">
-                        {data.map((d, i) => (
-                            <div
-                                key={d.key}
-                                className={`${d.sinAsignar ? 'bg-white/15' : COLORS[i % COLORS.length]} transition-all duration-300`}
-                                style={{ width: `${d.pct}%` }}
-                                onMouseEnter={() => setHovered(i)}
-                                onMouseLeave={() => setHovered(null)}
-                                title={`${d.detalle}: ${d.pct.toFixed(1)}%`}
-                            ></div>
-                        ))}
+                <div className="flex flex-col sm:flex-row items-center gap-5 mt-4">
+                    {/* Anillo */}
+                    <div className="relative flex-shrink-0" style={{ width: SIZE, height: SIZE }}>
+                        <svg
+                            width={SIZE}
+                            height={SIZE}
+                            viewBox={`0 0 ${SIZE} ${SIZE}`}
+                            role="img"
+                            aria-label={`Distribucion de ${total} PQRS externas por motivo detalle`}
+                        >
+                            {/* Arranca en las 12 en punto y avanza en sentido horario */}
+                            <g transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}>
+                                {segments.map(s => (
+                                    <circle
+                                        key={s.key}
+                                        cx={SIZE / 2}
+                                        cy={SIZE / 2}
+                                        r={RADIUS}
+                                        fill="none"
+                                        stroke={s.color}
+                                        strokeWidth={hovered === s.i ? THICKNESS + 6 : THICKNESS}
+                                        strokeDasharray={`${s.dash} ${CIRC - s.dash}`}
+                                        strokeDashoffset={-s.offset}
+                                        className="transition-all duration-200 cursor-default"
+                                        style={{ opacity: hovered === null || hovered === s.i ? 1 : 0.35 }}
+                                        onMouseEnter={() => setHovered(s.i)}
+                                        onMouseLeave={() => setHovered(null)}
+                                    />
+                                ))}
+                            </g>
+                        </svg>
+
+                        {/* Centro: total del periodo, o el motivo sobre el que se pasa el mouse */}
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-9 pointer-events-none">
+                            {activo ? (
+                                <>
+                                    <span className="text-2xl font-extrabold text-white tabular-nums leading-none">
+                                        {activo.pct.toFixed(1)}%
+                                    </span>
+                                    <span className="text-[10px] text-textDim mt-1 leading-tight break-words line-clamp-3">
+                                        {activo.detalle}
+                                    </span>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="text-3xl font-extrabold text-white tabular-nums leading-none">{total}</span>
+                                    <span className="text-[10px] text-textDim mt-1 uppercase tracking-widest">Externas</span>
+                                </>
+                            )}
+                        </div>
                     </div>
 
-                    {/* Detalle por motivo */}
-                    <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    {/* Leyenda: nombra cada porcion con su conteo y porcentaje,
+                        para que la identidad nunca dependa solo del color */}
+                    <div className="flex-1 min-w-0 w-full space-y-1 max-h-56 overflow-y-auto pr-1">
                         {data.map((d, i) => (
                             <div
                                 key={d.key}
-                                className={`rounded-lg px-2 py-1.5 -mx-2 transition-colors ${hovered === i ? 'bg-white/5' : ''}`}
+                                className={`flex items-baseline gap-2 px-2 py-1 rounded-lg transition-colors ${hovered === i ? 'bg-white/5' : ''}`}
                                 onMouseEnter={() => setHovered(i)}
                                 onMouseLeave={() => setHovered(null)}
                             >
-                                <div className="flex items-baseline justify-between gap-3 mb-1">
-                                    <div className="min-w-0 flex items-baseline gap-1.5">
-                                        <span className={`w-2.5 h-2.5 rounded-[3px] flex-shrink-0 self-center ${d.sinAsignar ? 'bg-white/15' : COLORS[i % COLORS.length]}`}></span>
-                                        <span className="text-xs text-textMuted break-words">
-                                            {d.maestro && <span className="text-textDim">{d.maestro} › </span>}
-                                            {d.detalle}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-baseline gap-2 flex-shrink-0">
-                                        <span className="text-[11px] text-textDim">{d.count}</span>
-                                        <span className="text-sm font-bold text-white tabular-nums">{d.pct.toFixed(1)}%</span>
-                                    </div>
-                                </div>
-                                <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-                                    <div
-                                        className={`h-full rounded-full transition-all duration-300 ${d.sinAsignar ? 'bg-white/15' : COLORS[i % COLORS.length]}`}
-                                        style={{ width: `${d.pct}%` }}
-                                    ></div>
-                                </div>
+                                <span
+                                    className="w-2.5 h-2.5 rounded-[3px] flex-shrink-0 self-center"
+                                    style={{ background: d.color }}
+                                ></span>
+                                <span className="text-xs text-textMuted break-words min-w-0 flex-1">
+                                    {d.maestro && <span className="text-textDim">{d.maestro} › </span>}
+                                    {d.detalle}
+                                </span>
+                                <span className="text-[11px] text-textDim tabular-nums flex-shrink-0">{d.count}</span>
+                                <span className="text-xs font-bold text-white tabular-nums flex-shrink-0 w-12 text-right">
+                                    {d.pct.toFixed(1)}%
+                                </span>
                             </div>
                         ))}
                     </div>
-                </>
+                </div>
             )}
         </div>
     );
