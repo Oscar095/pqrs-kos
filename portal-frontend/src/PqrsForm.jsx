@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { X, Send, Building2, Factory, Paperclip, FileText, Trash2, Loader2, Search } from 'lucide-react';
 import SearchableSelect from './components/SearchableSelect';
@@ -53,6 +53,11 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     };
 
     const authHeaders = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+
+    const referenciaOptions = useMemo(
+        () => referencias.map(r => ({ label: r.Nombre, value: String(r.Id) })),
+        [referencias]
+    );
 
     // Load tipos de solicitud y referencias (ítems)
     useEffect(() => {
@@ -328,7 +333,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                 Ítem <span className="text-red-400">*</span>
                             </label>
                             <SearchableSelect
-                                options={referencias.map(r => ({ label: r.Nombre, value: String(r.Id) }))}
+                                options={referenciaOptions}
                                 value={referenciaId ? String(referenciaId) : ''}
                                 onChange={setReferenciaId}
                                 placeholder={referencias.length === 0

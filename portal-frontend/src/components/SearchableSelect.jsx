@@ -48,8 +48,8 @@ const SearchableSelect = ({
         });
     }, [normalized, query]);
 
-    // Reset highlight when filtered list changes
-    useEffect(() => { setHighlightIdx(0); }, [filtered]);
+    // El indice resaltado se acota al tamano de la lista visible
+    const safeIdx = filtered.length ? Math.min(highlightIdx, filtered.length - 1) : 0;
 
     // Close on outside click/touch
     useEffect(() => {
@@ -70,9 +70,9 @@ const SearchableSelect = ({
     // Scroll highlighted item into view
     useEffect(() => {
         if (!listRef.current) return;
-        const item = listRef.current.children[highlightIdx];
+        const item = listRef.current.children[safeIdx];
         if (item) item.scrollIntoView({ block: 'nearest' });
-    }, [highlightIdx]);
+    }, [safeIdx]);
 
     const selectOption = (opt) => {
         onChange(opt.value);
@@ -99,7 +99,7 @@ const SearchableSelect = ({
                 break;
             case 'Enter':
                 e.preventDefault();
-                if (filtered[highlightIdx]) selectOption(filtered[highlightIdx]);
+                if (filtered[safeIdx]) selectOption(filtered[safeIdx]);
                 break;
             case 'Escape':
                 e.preventDefault();
@@ -149,6 +149,7 @@ const SearchableSelect = ({
                     value={displayValue}
                     onChange={(e) => {
                         setQuery(e.target.value);
+                        setHighlightIdx(0);
                         if (!isOpen) setIsOpen(true);
                     }}
                     onFocus={() => setIsOpen(true)}
@@ -182,7 +183,7 @@ const SearchableSelect = ({
                                 key={opt.value}
                                 onMouseDown={(e) => { e.preventDefault(); selectOption(opt); }}
                                 className={`px-4 py-2.5 text-sm cursor-pointer transition-colors ${
-                                    idx === highlightIdx
+                                    idx === safeIdx
                                         ? 'bg-primary/15 text-white'
                                         : 'text-textMuted hover:bg-white/5'
                                 } ${opt.value === value ? 'border-l-2 border-primary' : ''}`}
