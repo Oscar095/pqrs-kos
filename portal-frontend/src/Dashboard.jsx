@@ -53,6 +53,7 @@ const Dashboard = ({ user, onLogout }) => {
 
     const [showFilters, setShowFilters] = useState(false);
     const [filterCliente, setFilterCliente] = useState('');
+    const [filterArea, setFilterArea] = useState('');
     const [filterEstados, setFilterEstados] = useState([]);
     const [filterFechaDesde, setFilterFechaDesde] = useState('');
     const [filterFechaHasta, setFilterFechaHasta] = useState('');
@@ -119,6 +120,7 @@ const Dashboard = ({ user, onLogout }) => {
     useEffect(() => {
         if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones', 'evidencias', 'base_capa'].includes(activeTab)) fetchTickets();
         setFilterCliente('');
+        setFilterArea('');
         setFilterEstados([]);
         setFilterFechaDesde('');
         setFilterFechaHasta('');
@@ -147,7 +149,12 @@ const Dashboard = ({ user, onLogout }) => {
         return Array.from(set).sort((a, b) => a.localeCompare(b));
     }, [tickets]);
 
-    const activeFilterCount = (filterCliente ? 1 : 0) + (filterEstados.length > 0 ? 1 : 0) +
+    const areaOptions = useMemo(() => {
+        const set = new Set(tickets.map(t => t.AreaDetecta).filter(Boolean));
+        return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }, [tickets]);
+
+    const activeFilterCount = (filterCliente ? 1 : 0) + (filterArea ? 1 : 0) + (filterEstados.length > 0 ? 1 : 0) +
         (filterFechaDesde ? 1 : 0) + (filterFechaHasta ? 1 : 0);
 
     const toggleFilterEstado = (estado) => {
@@ -156,6 +163,7 @@ const Dashboard = ({ user, onLogout }) => {
 
     const clearFilters = () => {
         setFilterCliente('');
+        setFilterArea('');
         setFilterEstados([]);
         setFilterFechaDesde('');
         setFilterFechaHasta('');
@@ -170,6 +178,7 @@ const Dashboard = ({ user, onLogout }) => {
             if (!matchesSearch) return false;
         }
         if (filterCliente && t.Cliente_Nombre !== filterCliente) return false;
+        if (filterArea && t.AreaDetecta !== filterArea) return false;
         if (filterEstados.length > 0 && !filterEstados.includes(t.Estado)) return false;
         if (filterFechaDesde && new Date(t.CreatedAt) < new Date(filterFechaDesde)) return false;
         if (filterFechaHasta) {
@@ -690,10 +699,25 @@ const Dashboard = ({ user, onLogout }) => {
                             {activeTab === 'externas' && (
                                 <div className="min-w-[180px]">
                                     <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Cliente</label>
-                                    <ClienteCombobox
+                                    <SearchableSelect
                                         value={filterCliente}
                                         options={clienteOptions}
                                         onChange={setFilterCliente}
+                                        allLabel="Todos los clientes"
+                                        clearTitle="Quitar filtro de cliente"
+                                    />
+                                </div>
+                            )}
+
+                            {activeTab === 'internas' && (
+                                <div className="min-w-[180px]">
+                                    <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Area</label>
+                                    <SearchableSelect
+                                        value={filterArea}
+                                        options={areaOptions}
+                                        onChange={setFilterArea}
+                                        allLabel="Todas las areas"
+                                        clearTitle="Quitar filtro de area"
                                     />
                                 </div>
                             )}
@@ -954,9 +978,9 @@ const EstadoBreakdownCard = ({ title, icon, iconColor, total, porEstado }) => {
     );
 };
 
-// Selector de cliente con busqueda: se escribe libremente y la lista se filtra
-// por palabras clave, en vez de obligar a recorrer un <select> largo.
-const ClienteCombobox = ({ value, options, onChange }) => {
+// Selector con busqueda: se escribe libremente y la lista se filtra por
+// palabras clave, en vez de obligar a recorrer un <select> largo.
+const SearchableSelect = ({ value, options, onChange, allLabel, clearTitle }) => {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const boxRef = useRef(null);
@@ -996,7 +1020,7 @@ const ClienteCombobox = ({ value, options, onChange }) => {
                     value={open ? query : (value || '')}
                     onChange={e => { setQuery(e.target.value); setOpen(true); }}
                     onFocus={() => { setOpen(true); setQuery(''); }}
-                    placeholder={value || 'Todos los clientes'}
+                    placeholder={value || allLabel}
                     className="w-full pl-3 pr-8 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim"
                     onKeyDown={e => {
                         if (e.key === 'Escape') { setOpen(false); setQuery(''); e.target.blur(); }
@@ -1008,7 +1032,7 @@ const ClienteCombobox = ({ value, options, onChange }) => {
                         type="button"
                         onClick={() => { onChange(''); setQuery(''); }}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-textDim hover:text-white transition-colors"
-                        title="Quitar filtro de cliente"
+                        title={clearTitle}
                     >
                         <X className="w-3.5 h-3.5" />
                     </button>
@@ -1024,7 +1048,7 @@ const ClienteCombobox = ({ value, options, onChange }) => {
                         onClick={() => select('')}
                         className={`w-full text-left px-2.5 py-1.5 rounded-lg text-sm hover:bg-white/5 transition-colors ${value ? 'text-textDim' : 'text-primary font-semibold'}`}
                     >
-                        Todos los clientes
+                        {allLabel}
                     </button>
                     {filtered.map(c => (
                         <button
