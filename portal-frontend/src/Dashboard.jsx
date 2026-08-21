@@ -5,7 +5,7 @@ import {
     LogOut, LayoutDashboard,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
     ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
-    Settings, LineChart, ShieldCheck, FileImage, Layers, Sun, Moon, SlidersHorizontal
+    Settings, LineChart, ShieldCheck, FileImage, Layers, Sun, Moon, SlidersHorizontal, X
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
@@ -23,8 +23,6 @@ import MonthlyTrendChart from './components/MonthlyTrendChart';
 
 const API = '/api';
 const ESTADOS = ['Abierto', 'En Revision', 'En Progreso', 'Resuelto', 'Cerrado'];
-const selectStyle = { background: 'rgba(255,255,255,0.05)' };
-const optionStyle = { background: '#1e2d3d' };
 
 const Dashboard = ({ user, onLogout }) => {
     const [activeTab, setActiveTab] = useState(() => {
@@ -688,24 +686,15 @@ const Dashboard = ({ user, onLogout }) => {
 
                     {/* List Views (Externas / Internas) */}
                     {isListTab && showFilters && (
-                        <div className="glass-card rounded-2xl p-4 mb-3 flex flex-wrap items-end gap-3">
+                        <div className="glass-card rounded-2xl p-4 mb-3 flex flex-wrap items-end gap-3 relative z-30">
                             {activeTab === 'externas' && (
                                 <div className="min-w-[180px]">
                                     <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Cliente</label>
-                                    <div className="relative">
-                                        <select
-                                            value={filterCliente}
-                                            onChange={e => setFilterCliente(e.target.value)}
-                                            className="w-full pl-3 pr-8 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none cursor-pointer"
-                                            style={selectStyle}
-                                        >
-                                            <option value="" style={optionStyle}>Todos los clientes</option>
-                                            {clienteOptions.map(c => (
-                                                <option key={c} value={c} style={optionStyle}>{c}</option>
-                                            ))}
-                                        </select>
-                                        <ChevronDown className="w-3.5 h-3.5 text-textDim absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                    </div>
+                                    <ClienteCombobox
+                                        value={filterCliente}
+                                        options={clienteOptions}
+                                        onChange={setFilterCliente}
+                                    />
                                 </div>
                             )}
 
@@ -724,7 +713,7 @@ const Dashboard = ({ user, onLogout }) => {
                                     <ChevronDown className="w-3.5 h-3.5 text-textDim flex-shrink-0" />
                                 </button>
                                 {estadoDropdownOpen && (
-                                    <div className="absolute z-20 mt-1 w-full glass-card border border-white/10 rounded-xl p-2 space-y-0.5 shadow-xl">
+                                    <div className="absolute z-30 mt-1 w-full glass-card border border-white/10 rounded-xl p-2 space-y-0.5 shadow-xl max-h-64 overflow-y-auto">
                                         {ESTADOS.map(estado => (
                                             <label
                                                 key={estado}
@@ -961,6 +950,97 @@ const EstadoBreakdownCard = ({ title, icon, iconColor, total, porEstado }) => {
                     </div>
                 ))}
             </div>
+        </div>
+    );
+};
+
+// Selector de cliente con busqueda: se escribe libremente y la lista se filtra
+// por palabras clave, en vez de obligar a recorrer un <select> largo.
+const ClienteCombobox = ({ value, options, onChange }) => {
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const boxRef = useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (boxRef.current && !boxRef.current.contains(e.target)) {
+                setOpen(false);
+                setQuery('');
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    // Cada palabra escrita debe aparecer en el nombre, en cualquier orden.
+    const filtered = useMemo(() => {
+        const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        if (!words.length) return options;
+        return options.filter(c => {
+            const name = c.toLowerCase();
+            return words.every(w => name.includes(w));
+        });
+    }, [options, query]);
+
+    const select = (cliente) => {
+        onChange(cliente);
+        setQuery('');
+        setOpen(false);
+    };
+
+    return (
+        <div className="relative" ref={boxRef}>
+            <div className="relative">
+                <input
+                    type="text"
+                    value={open ? query : (value || '')}
+                    onChange={e => { setQuery(e.target.value); setOpen(true); }}
+                    onFocus={() => { setOpen(true); setQuery(''); }}
+                    placeholder={value || 'Todos los clientes'}
+                    className="w-full pl-3 pr-8 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim"
+                    onKeyDown={e => {
+                        if (e.key === 'Escape') { setOpen(false); setQuery(''); e.target.blur(); }
+                        if (e.key === 'Enter' && open && filtered.length > 0) { e.preventDefault(); select(filtered[0]); }
+                    }}
+                />
+                {value ? (
+                    <button
+                        type="button"
+                        onClick={() => { onChange(''); setQuery(''); }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-textDim hover:text-white transition-colors"
+                        title="Quitar filtro de cliente"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-textDim absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                )}
+            </div>
+
+            {open && (
+                <div className="absolute z-30 mt-1 w-full glass-card border border-white/10 rounded-xl p-1.5 shadow-xl max-h-64 overflow-y-auto">
+                    <button
+                        type="button"
+                        onClick={() => select('')}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-sm hover:bg-white/5 transition-colors ${value ? 'text-textDim' : 'text-primary font-semibold'}`}
+                    >
+                        Todos los clientes
+                    </button>
+                    {filtered.map(c => (
+                        <button
+                            key={c}
+                            type="button"
+                            onClick={() => select(c)}
+                            className={`w-full text-left px-2.5 py-1.5 rounded-lg text-sm break-words hover:bg-white/5 transition-colors ${c === value ? 'text-primary font-semibold' : 'text-textMuted'}`}
+                        >
+                            {c}
+                        </button>
+                    ))}
+                    {filtered.length === 0 && (
+                        <p className="px-2.5 py-2 text-xs text-textDim">Sin coincidencias</p>
+                    )}
+                </div>
+            )}
         </div>
     );
 };
