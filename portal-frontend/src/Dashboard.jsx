@@ -25,6 +25,14 @@ import MotivoDetalleChart from './components/MotivoDetalleChart';
 const API = '/api';
 const ESTADOS = ['Abierto', 'En Revision', 'En Progreso', 'Resuelto', 'Cerrado'];
 
+// Normaliza para comparar: sin tildes, sin mayusculas y con espacios colapsados
+const vizFold = (s) => (s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
 // Porciones con color propio en la torta de motivos; el resto va a "Otros"
 const MAX_PORCIONES = 6;
 
@@ -1099,12 +1107,13 @@ const FilterSelect = ({ value, options, onChange, allLabel, clearTitle }) => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // Cada palabra escrita debe aparecer en el nombre, en cualquier orden.
+    // Cada palabra escrita debe aparecer en el nombre, en cualquier orden, sin
+    // que tildes ni espacios de mas estorben (ver fold en SearchableSelect).
     const filtered = useMemo(() => {
-        const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const words = vizFold(query).split(' ').filter(Boolean);
         if (!words.length) return options;
         return options.filter(c => {
-            const name = c.toLowerCase();
+            const name = vizFold(c);
             return words.every(w => name.includes(w));
         });
     }, [options, query]);

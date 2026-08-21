@@ -1,6 +1,17 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, Loader2, ChevronDown } from 'lucide-react';
 
+// Normaliza para comparar: sin tildes, sin mayusculas y con los espacios
+// colapsados. La base de clientes trae nombres con doble espacio y con tildes
+// inconsistentes ("COMPANIA" / "COMPANIA" con y sin acento), que de otro modo
+// no se encuentran al escribirlos de la forma natural.
+const fold = (s) => (s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
 const SearchableSelect = ({
     options = [],
     value,
@@ -26,10 +37,15 @@ const SearchableSelect = ({
         ),
     [options]);
 
+    // Cada palabra escrita debe aparecer en el nombre, en cualquier orden:
+    // "distribuciones ltda" encuentra "FC DISTRIBUCIONES  LTDA".
     const filtered = useMemo(() => {
-        if (!query.trim()) return normalized;
-        const lower = query.toLowerCase();
-        return normalized.filter(opt => opt.label.toLowerCase().includes(lower));
+        const words = fold(query).split(' ').filter(Boolean);
+        if (!words.length) return normalized;
+        return normalized.filter(opt => {
+            const label = fold(opt.label);
+            return words.every(w => label.includes(w));
+        });
     }, [normalized, query]);
 
     // Reset highlight when filtered list changes
@@ -93,20 +109,22 @@ const SearchableSelect = ({
         }
     };
 
+    // Resalta cada palabra buscada, no solo la frase completa
     const highlightMatch = (text, q) => {
-        if (!q.trim()) return text;
-        const idx = text.toLowerCase().indexOf(q.toLowerCase());
-        if (idx === -1) return text;
-        return (
-            <>
-                {text.slice(0, idx)}
-                <span className="bg-primary/30 text-white rounded-sm px-0.5">{text.slice(idx, idx + q.length)}</span>
-                {text.slice(idx + q.length)}
-            </>
+        const words = q.trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return text;
+        const escaped = words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        const partes = text.split(new RegExp(`(${escaped.join('|')})`, 'gi'));
+        return partes.map((parte, i) =>
+            escaped.some(w => new RegExp(`^${w}$`, 'i').test(parte))
+                ? <span key={i} className="bg-primary/30 text-white rounded-sm px-0.5">{parte}</span>
+                : <span key={i}>{parte}</span>
         );
     };
 
-    const displayValue = isOpen ? query : (value || '');
+    // El valor puede ser un Id (p. ej. el item), asi que se muestra su etiqueta
+    const selectedLabel = normalized.find(o => o.value === value)?.label ?? (value || '');
+    const displayValue = isOpen ? query : selectedLabel;
     const inputCls = "w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder:text-textDim text-sm transition-all";
 
     return (

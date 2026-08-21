@@ -327,22 +327,16 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                             <label className="block text-xs font-bold text-textMuted uppercase tracking-widest mb-2">
                                 Ítem <span className="text-red-400">*</span>
                             </label>
-                            <select
+                            <SearchableSelect
+                                options={referencias.map(r => ({ label: r.Nombre, value: String(r.Id) }))}
+                                value={referenciaId ? String(referenciaId) : ''}
+                                onChange={setReferenciaId}
+                                placeholder={referencias.length === 0
+                                    ? 'No hay referencias. Agregalas en Configuracion'
+                                    : 'Buscar item por palabras clave...'}
+                                disabled={referencias.length === 0}
                                 required
-                                value={referenciaId}
-                                onChange={e => setReferenciaId(e.target.value)}
-                                className={`${inputCls} ${!referenciaId ? 'text-textDim' : ''}`}
-                                style={{ background: '#0f1923' }}
-                            >
-                                <option value="" disabled style={{ background: '#0f1923' }}>
-                                    {referencias.length === 0
-                                        ? '— No hay referencias. Agrégalas en Configuración —'
-                                        : '— Seleccionar referencia del producto —'}
-                                </option>
-                                {referencias.map(r => (
-                                    <option key={r.Id} value={r.Id} style={{ background: '#0f1923' }}>{r.Nombre}</option>
-                                ))}
-                            </select>
+                            />
                         </div>
 
                         {/* Marca / Cliente */}
