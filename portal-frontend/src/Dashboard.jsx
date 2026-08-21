@@ -264,9 +264,12 @@ const Dashboard = ({ user, onLogout }) => {
                     maestro: detalle ? (t.MotivoMaestroNombre || '') : '',
                     count: 0,
                     sinAsignar: !detalle,
+                    tickets: [],
                 });
             }
-            grupos.get(key).count += 1;
+            const g = grupos.get(key);
+            g.count += 1;
+            g.tickets.push(t);
         });
 
         const todos = Array.from(grupos.values())
@@ -295,12 +298,23 @@ const Dashboard = ({ user, onLogout }) => {
         const data = visibles.map(g => ({ ...g, color: asignarColor(g.detalle) }));
 
         if (resto.length > 0) {
+            const totalResto = resto.reduce((acc, g) => acc + g.count, 0);
             data.push({
                 key: '__otros__',
                 detalle: `Otros motivos (${resto.length})`,
                 maestro: '',
-                count: resto.reduce((acc, g) => acc + g.count, 0),
+                count: totalResto,
                 color: 'var(--viz-7)',
+                tickets: resto.flatMap(g => g.tickets),
+                // Al desplegarlo se ve que motivos agrupa, no solo el total
+                subgrupos: resto.map(g => ({
+                    key: g.key,
+                    detalle: g.detalle,
+                    maestro: g.maestro,
+                    count: g.count,
+                    pct: (g.count / total) * 100,
+                    tickets: g.tickets,
+                })),
             });
         }
         sinMotivo.forEach(g => data.push({ ...g, color: 'var(--viz-neutral)' }));
@@ -585,6 +599,7 @@ const Dashboard = ({ user, onLogout }) => {
                             <MotivoDetalleChart
                                 data={motivoDetalleData.data}
                                 total={motivoDetalleData.total}
+                                onTicketClick={setSelectedTicketId}
                                 periodoLabel={selectedMonth === 'all'
                                     ? 'Todos los meses'
                                     : (monthOptions.find(m => m.value === selectedMonth)?.label || '')}
