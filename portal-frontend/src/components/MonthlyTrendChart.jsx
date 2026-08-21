@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useLayoutEffect, useCallback } from 'react';
 import { BarChart3 } from 'lucide-react';
 
 const CHART_H = 140;
@@ -16,6 +16,37 @@ const niceMax = (max) => {
 // data: [{ key, label, externa, interna }]
 const MonthlyTrendChart = ({ data }) => {
     const [hovered, setHovered] = useState(null);
+    const plotRef = useRef(null);
+    const barRefs = useRef({});
+    // Puntos de la linea de tendencia. Se miden sobre el DOM en vez de calcularse,
+    // porque el ancho de las columnas depende del flex y de los gaps responsivos.
+    const [puntos, setPuntos] = useState(null);
+
+    const medir = useCallback(() => {
+        const plot = plotRef.current;
+        if (!plot) return;
+        const base = plot.getBoundingClientRect();
+        if (!base.width) return;
+        const serie = (sufijo) => data.map((_, i) => {
+            const el = barRefs.current[`${i}-${sufijo}`];
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.left - base.left + r.width / 2, y: r.top - base.top };
+        }).filter(Boolean);
+        setPuntos({ externa: serie('e'), interna: serie('i') });
+    }, [data]);
+
+    useLayoutEffect(() => {
+        medir();
+        const plot = plotRef.current;
+        if (!plot || typeof ResizeObserver === 'undefined') return;
+        const ro = new ResizeObserver(medir);
+        ro.observe(plot);
+        // Las barras crecen con una transicion CSS: hay que reseguirlas mientras
+        // animan, o la linea quedaria dibujada sobre las alturas viejas.
+        Object.values(barRefs.current).forEach(el => el && ro.observe(el));
+        return () => ro.disconnect();
+    }, [medir]);
 
     const maxVal = Math.max(1, ...data.flatMap(d => [d.externa, d.interna]));
     const top = niceMax(maxVal);
@@ -52,11 +83,42 @@ const MonthlyTrendChart = ({ data }) => {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                        <div className="relative flex items-end gap-2 sm:gap-4" style={{ height: CHART_H }}>
+                        <div ref={plotRef} className="relative flex items-end gap-2 sm:gap-4" style={{ height: CHART_H }}>
                             {/* Lineas guia */}
                             <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
                                 {ticks.map((_, i) => <div key={i} className="border-t border-white/5"></div>)}
                             </div>
+
+                            {puntos && data.length > 1 && (
+                                <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" aria-hidden="true">
+                                    {[
+                                        { pts: puntos.externa, clase: 'stroke-primary', fill: 'fill-primary' },
+                                        { pts: puntos.interna, clase: 'stroke-secondary-dark', fill: 'fill-secondary-dark' },
+                                    ].map((serie, si) => serie.pts.length > 1 && (
+                                        <g key={si}>
+                                            <polyline
+                                                points={serie.pts.map(p => `${p.x},${p.y}`).join(' ')}
+                                                fill="none"
+                                                strokeWidth="2"
+                                                strokeLinejoin="round"
+                                                strokeLinecap="round"
+                                                className={serie.clase}
+                                            />
+                                            {serie.pts.map((p, pi) => (
+                                                <circle
+                                                    key={pi}
+                                                    cx={p.x}
+                                                    cy={p.y}
+                                                    r="4"
+                                                    strokeWidth="2"
+                                                    style={{ stroke: 'var(--viz-surface)' }}
+                                                    className={serie.fill}
+                                                />
+                                            ))}
+                                        </g>
+                                    ))}
+                                </svg>
+                            )}
 
                             {data.map((m, i) => {
                                 const he = barPx(m.externa);
@@ -91,13 +153,13 @@ const MonthlyTrendChart = ({ data }) => {
                                                 {m.externa > 0 && (
                                                     <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-semibold text-textDim">{m.externa}</span>
                                                 )}
-                                                <div className="w-full bg-primary rounded-t-[4px] transition-all duration-300" style={{ height: he }}></div>
+                                                <div ref={el => { barRefs.current[`${i}-e`] = el; }} className="w-full bg-primary rounded-t-[4px] transition-all duration-300" style={{ height: he }}></div>
                                             </div>
                                             <div className="relative w-3 sm:w-4">
                                                 {m.interna > 0 && (
                                                     <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-semibold text-textDim">{m.interna}</span>
                                                 )}
-                                                <div className="w-full bg-secondary-dark rounded-t-[4px] transition-all duration-300" style={{ height: hi }}></div>
+                                                <div ref={el => { barRefs.current[`${i}-i`] = el; }} className="w-full bg-secondary-dark rounded-t-[4px] transition-all duration-300" style={{ height: hi }}></div>
                                             </div>
                                         </div>
                                     </div>
