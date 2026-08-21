@@ -540,7 +540,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                     </div>
 
                     {/* Right: Timeline */}
-                    <div className="w-full md:flex-1 flex flex-col">
+                    <div className="w-full md:flex-1 min-w-0 flex flex-col">
                         <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
                             <h3 className="text-sm font-bold text-white flex items-center gap-2 border-b border-white/5 pb-3 sm:pb-4 mb-4 sm:mb-5">
                                 <MessageSquare className="w-4 h-4 text-primary" /> Historial de Actividad
@@ -723,12 +723,12 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                                 el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
                                             }}
                                             onKeyDown={(e) => {
-                                                if (e.key === 'Enter' && !e.shiftKey) {
+                                                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                                                     e.preventDefault();
                                                     handleAddComment(e);
                                                 }
                                             }}
-                                            placeholder="Escribe un comentario... (Shift + Enter para nueva linea)"
+                                            placeholder="Escribe un comentario..."
                                             className="flex-1 min-w-0 px-3 sm:px-4 py-2.5 sm:py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim transition-all resize-none overflow-y-auto leading-relaxed break-words"
                                             style={{ maxHeight: '200px' }}
                                         />
@@ -1134,7 +1134,7 @@ const InlineAttachmentItem = ({ att, onDelete }) => {
             <div className="flex items-center gap-2 min-w-0">
                 <FileText className="w-3.5 h-3.5 text-primary flex-shrink-0" />
                 <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-textMuted truncate">{att.FileName}</p>
+                    <p className="text-[11px] font-medium text-textMuted break-words">{att.FileName}</p>
                     <p className="text-[9px] text-textDim">
                         {sizeLabel}{sizeLabel && att.UploadedByName ? ' · ' : ''}{att.UploadedByName || ''}
                     </p>
