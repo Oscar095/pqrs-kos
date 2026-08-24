@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronRight, Tag, Layers, List, Building2, ShieldAlert, UserCheck, Package } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, ChevronDown, ChevronRight, Tag, Layers, List, Building2, ShieldAlert, UserCheck, Package, PenTool, Upload, Loader2, ShieldCheck } from 'lucide-react';
 
 const API = '/api';
 
@@ -663,6 +663,147 @@ const Referencias = ({ isAdmin }) => {
     );
 };
 
+
+// -- Firma digital ------------------------------------------------------------
+// Es la firma personal de quien tiene la sesion abierta. El backend no acepta un
+// identificador de usuario en estos endpoints, asi que aqui solo se puede ver y
+// cambiar la firma propia, nunca la de otra persona.
+const MAX_KB = 500;
+
+const MiFirma = ({ user }) => {
+    const [firma, setFirma] = useState(null);
+    const [cargando, setCargando] = useState(true);
+    const [guardando, setGuardando] = useState(false);
+    const [error, setError] = useState('');
+    const fileRef = useRef(null);
+
+    const cargar = () => {
+        axios.get(`${API}/firma`, { headers: authHeaders() })
+            .then(res => setFirma(res.data))
+            .catch(() => setFirma(null))
+            .finally(() => setCargando(false));
+    };
+
+    useEffect(cargar, []);
+
+    const seleccionar = (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        setError('');
+
+        if (file.type !== 'image/png') {
+            setError('La firma debe ser un archivo PNG. Un PNG con fondo transparente se ve mejor sobre el documento.');
+            return;
+        }
+        if (file.size > MAX_KB * 1024) {
+            setError(`El archivo pesa ${Math.round(file.size / 1024)} KB y el maximo es ${MAX_KB} KB.`);
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+            setGuardando(true);
+            try {
+                await axios.put(`${API}/firma`,
+                    { ImagenData: reader.result, FileName: file.name },
+                    { headers: authHeaders() });
+                cargar();
+            } catch (err) {
+                setError(err.response?.data?.message || 'No se pudo guardar la firma');
+            } finally {
+                setGuardando(false);
+            }
+        };
+        reader.onerror = () => setError('No se pudo leer el archivo');
+        reader.readAsDataURL(file);
+    };
+
+    const eliminar = async () => {
+        if (!window.confirm('Se eliminara tu firma digital. \u00bfContinuar?')) return;
+        try {
+            await axios.delete(`${API}/firma`, { headers: authHeaders() });
+            setFirma(null);
+        } catch { setError('No se pudo eliminar la firma'); }
+    };
+
+    return (
+        <div className="glass-card border border-white/10 rounded-2xl overflow-hidden">
+            <div className="px-4 sm:px-6 py-4 border-b border-white/5">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <PenTool className="w-4 h-4 text-primary" /> Mi firma digital
+                </h3>
+                <p className="text-xs text-textDim mt-1">
+                    Firma de <span className="text-textMuted font-semibold">{user?.name}</span>
+                </p>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-4">
+                <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-primary/5 border border-primary/15">
+                    <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
+                    <p className="text-xs text-textMuted leading-relaxed">
+                        Esta firma es privada: solo tu cuenta puede verla, cambiarla o eliminarla.
+                        Ningun otro usuario del portal, incluidos los administradores, tiene forma de
+                        consultarla desde aqui.
+                    </p>
+                </div>
+
+                {error && (
+                    <div className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-400">
+                        {error}
+                    </div>
+                )}
+
+                {cargando ? (
+                    <div className="py-10 flex items-center justify-center">
+                        <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                    </div>
+                ) : firma ? (
+                    <div className="space-y-3">
+                        {/* Fondo claro fijo: las firmas suelen ser trazos oscuros
+                            sobre transparencia y desapareceria en el tema oscuro */}
+                        <div className="rounded-xl border border-white/10 bg-white p-4 flex items-center justify-center">
+                            <img src={firma.ImagenData} alt="Mi firma digital"
+                                className="max-h-32 max-w-full object-contain" />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[11px] text-textDim">
+                                {firma.FileName} · {Math.round((firma.FileSize || 0) / 1024)} KB
+                                {firma.UpdatedAt ? ` · actualizada el ${new Date(firma.UpdatedAt).toLocaleDateString()}` : ''}
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <button onClick={() => fileRef.current?.click()} disabled={guardando}
+                                    className="flex items-center gap-1.5 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-xl text-xs font-semibold transition-colors disabled:opacity-40">
+                                    <Upload className="w-3.5 h-3.5" /> Reemplazar
+                                </button>
+                                <button onClick={eliminar}
+                                    className="flex items-center gap-1.5 px-3 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 rounded-xl text-xs font-semibold transition-colors">
+                                    <Trash2 className="w-3.5 h-3.5" /> Eliminar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="rounded-xl border border-dashed border-white/15 p-8 text-center">
+                        <PenTool className="w-8 h-8 text-textDim mx-auto mb-3 opacity-50" />
+                        <p className="text-sm text-textMuted mb-1">Aun no has cargado tu firma</p>
+                        <p className="text-xs text-textDim mb-4">
+                            Archivo PNG, maximo {MAX_KB} KB. Preferiblemente con fondo transparente.
+                        </p>
+                        <button onClick={() => fileRef.current?.click()} disabled={guardando}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-primary to-primary-dark text-white rounded-xl text-xs font-bold transition-all disabled:opacity-40 hover:shadow-glow-blue">
+                            {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                            Cargar firma PNG
+                        </button>
+                    </div>
+                )}
+
+                <input ref={fileRef} type="file" accept="image/png" className="hidden" onChange={seleccionar} />
+            </div>
+        </div>
+    );
+};
+
 // ── MAIN COMPONENT ────────────────────────────────────────────────────────────
 const TABS = [
     { key: 'tipos', label: 'Tipos de Solicitud', shortLabel: 'Tipos', icon: Tag },
@@ -671,6 +812,7 @@ const TABS = [
     { key: 'areas', label: 'Áreas', shortLabel: 'Áreas', icon: Building2 },
     { key: 'tiposDefecto', label: 'Tipos de Defecto', shortLabel: 'Defectos', icon: ShieldAlert },
     { key: 'aprobadores', label: 'Aprobadores', shortLabel: 'Aprob.', icon: UserCheck },
+    { key: 'firmas', label: 'Firmas', shortLabel: 'Firmas', icon: PenTool },
 ];
 
 const Configuracion = ({ user }) => {
@@ -703,6 +845,7 @@ const Configuracion = ({ user }) => {
             {tab === 'areas' && <Areas isAdmin={isAdmin} />}
             {tab === 'tiposDefecto' && <TiposDefecto isAdmin={isAdmin} />}
             {tab === 'aprobadores' && <Aprobadores isAdmin={isAdmin} />}
+            {tab === 'firmas' && <MiFirma user={user} />}
         </div>
     );
 };

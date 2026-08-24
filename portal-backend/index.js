@@ -16,7 +16,9 @@ const PORT = process.env.PORT || 4000;
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+// El limite por defecto (100 KB) no alcanza para la firma digital, que viaja
+// como PNG en base64. El tamano real se valida en el controlador de firmas.
+app.use(express.json({ limit: '2mb' }));
 
 import authRoutes from './routes/authRoutes.js';
 import pqrsRoutes from './routes/pqrsRoutes.js';
@@ -28,6 +30,7 @@ import evidenciasRoutes from './routes/evidenciasRoutes.js';
 import planesAccionRoutes from './routes/planesAccionRoutes.js';
 import baseCapaRoutes from './routes/baseCapaRoutes.js';
 import investigacionRoutes from './routes/investigacionRoutes.js';
+import firmaRoutes from './routes/firmaRoutes.js';
 
 // Health check + deployment diagnostics
 app.get('/api/health', (req, res) => {
@@ -58,6 +61,7 @@ app.use('/api/evidencias', evidenciasRoutes);
 app.use('/api/planes-accion', planesAccionRoutes);
 app.use('/api/base-capa', baseCapaRoutes);
 app.use('/api/investigacion', investigacionRoutes);
+app.use('/api/firma', firmaRoutes);
 
 // Serve React frontend static files
 const publicDir = join(__dirname, 'public');

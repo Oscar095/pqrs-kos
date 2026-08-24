@@ -566,6 +566,27 @@ export const initTables = async () => {
       );
     `);
 
+    // Firma digital: una por usuario. La imagen se guarda como data URI en la
+    // propia fila y NUNCA se expone por un identificador de usuario, para que
+    // solo el dueno de la cuenta pueda consultarla.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Firmas' AND xtype='U')
+      CREATE TABLE PQRS_Firmas (
+        Id          INT PRIMARY KEY IDENTITY(1,1),
+        UserId      INT NOT NULL FOREIGN KEY REFERENCES PQRS_Users(Id),
+        ImagenData  NVARCHAR(MAX) NOT NULL,
+        FileName    NVARCHAR(255) NULL,
+        FileSize    INT NULL,
+        CreatedAt   DATETIME DEFAULT GETDATE(),
+        UpdatedAt   DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='UX_Firmas_UserId')
+        CREATE UNIQUE INDEX UX_Firmas_UserId ON PQRS_Firmas (UserId);
+    `);
+
     console.log('Database schema initialization complete.');
 };
 
