@@ -437,5 +437,10 @@ input:focus, select:focus, textarea:focus {
   border-top-color: rgba(15, 23, 42, 0.08);
 }
 
-.dark-field-bg { background: #0f1923; }
-.light .dark-field-bg { background: #ffffff; }
+/* Fondo opaco para campos y para paneles flotantes (desplegables, popovers).
+   glass-card es translucido a proposito, pero al usarlo en una lista que se
+   abre sobre la tabla el contenido de atras se transparentaba y no se leia. */
+.dark-field-bg,
+.popover-solid { background: #0f1923; }
+.light .dark-field-bg,
+.light .popover-solid { background: #ffffff; }

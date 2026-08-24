@@ -848,7 +848,7 @@ const Dashboard = ({ user, onLogout }) => {
                                     <ChevronDown className="w-3.5 h-3.5 text-textDim flex-shrink-0" />
                                 </button>
                                 {estadoDropdownOpen && (
-                                    <div className="absolute z-30 mt-1 w-full glass-card border border-white/10 rounded-xl p-2 space-y-0.5 shadow-xl max-h-64 overflow-y-auto">
+                                    <div className="absolute z-30 mt-1 w-full popover-solid border border-white/10 rounded-xl p-2 space-y-0.5 shadow-xl max-h-64 overflow-y-auto">
                                         {ESTADOS.map(estado => (
                                             <label
                                                 key={estado}
@@ -1154,7 +1154,7 @@ const FilterSelect = ({ value, options, onChange, allLabel, clearTitle }) => {
             </div>
 
             {open && (
-                <div className="absolute z-30 mt-1 w-full glass-card border border-white/10 rounded-xl p-1.5 shadow-xl max-h-64 overflow-y-auto">
+                <div className="absolute z-30 mt-1 w-full popover-solid border border-white/10 rounded-xl p-1.5 shadow-xl max-h-64 overflow-y-auto">
                     <button
                         type="button"
                         onClick={() => select('')}

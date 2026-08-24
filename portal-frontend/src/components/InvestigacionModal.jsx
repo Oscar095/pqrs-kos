@@ -23,6 +23,77 @@ const filaVacia = (tipo) => ({ Id: null, Tipo: tipo, Accion: '', Responsable: ''
 
 const filaEficaciaVacia = () => ({ Id: null, Metodo: '', EvidenciaEsperada: '', FechaEvaluacion: '' });
 
+const inputCls = 'w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim disabled:opacity-60';
+const labelCls = 'block text-[10px] font-bold text-textDim uppercase tracking-widest mb-1';
+
+// Definidos a nivel de modulo a proposito: si vivieran dentro de InvestigacionModal,
+// cada render crearia un componente distinto y React remontaria los inputs,
+// haciendo que se perdiera el foco tras cada tecla.
+const Seccion = ({ titulo, nota, children }) => (
+    <div className="space-y-2.5">
+        <div className="border-l-[3px] border-primary bg-primary/10 rounded-r-lg pl-3 pr-3 py-2">
+            <h4 className="text-[11px] font-extrabold text-primary uppercase tracking-widest">{titulo}</h4>
+            {nota && <p className="text-[10px] text-textMuted mt-0.5 normal-case tracking-normal">{nota}</p>}
+        </div>
+        {children}
+    </div>
+);
+
+const TablaAcciones = ({ filas, tipo, bloqueado, setAccion, quitar, agregar }) => (
+    <div className="space-y-2">
+        {filas.length === 0 && (
+            <p className="text-xs text-textDim italic px-1">Sin acciones registradas</p>
+        )}
+        {filas.map(({ a, i }) => (
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start">
+                <textarea
+                    rows={2}
+                    value={a.Accion || ''}
+                    onChange={e => setAccion(i, 'Accion', e.target.value)}
+                    disabled={bloqueado}
+                    placeholder="Accion"
+                    className={`${inputCls} sm:col-span-6 resize-none`}
+                />
+                <input
+                    type="text"
+                    value={a.Responsable || ''}
+                    onChange={e => setAccion(i, 'Responsable', e.target.value)}
+                    disabled={bloqueado}
+                    placeholder="Responsable"
+                    className={`${inputCls} sm:col-span-3`}
+                />
+                <input
+                    type="date"
+                    value={a.Fecha || ''}
+                    onChange={e => setAccion(i, 'Fecha', e.target.value)}
+                    disabled={bloqueado}
+                    className={`${inputCls} sm:col-span-2`}
+                />
+                <div className="sm:col-span-1 flex items-center gap-1 pt-1">
+                    {a.PlanAccionId && (
+                        <span title="Ya tiene plan de accion creado">
+                            <ClipboardList className="w-3.5 h-3.5 text-emerald-400" />
+                        </span>
+                    )}
+                    {!bloqueado && (
+                        <button type="button" onClick={() => quitar(i)}
+                            className="p-1 text-textDim hover:text-red-400 rounded-lg transition-colors"
+                            title="Quitar fila">
+                            <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                    )}
+                </div>
+            </div>
+        ))}
+        {!bloqueado && (
+            <button type="button" onClick={() => agregar(tipo)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                <Plus className="w-3 h-3" /> Agregar accion
+            </button>
+        )}
+    </div>
+);
+
 const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
     const [form, setForm] = useState(null);
     const [acciones, setAcciones] = useState([]);
@@ -145,76 +216,9 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
         } catch { setError('No se pudo reabrir la investigacion'); }
     };
 
-    const inputCls = 'w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim disabled:opacity-60';
-    const labelCls = 'block text-[10px] font-bold text-textDim uppercase tracking-widest mb-1';
 
     const correcciones = acciones.map((a, i) => ({ a, i })).filter(x => x.a.Tipo === 'Correccion');
     const correctivas = acciones.map((a, i) => ({ a, i })).filter(x => x.a.Tipo !== 'Correccion');
-
-    const TablaAcciones = ({ filas, tipo }) => (
-        <div className="space-y-2">
-            {filas.length === 0 && (
-                <p className="text-xs text-textDim italic px-1">Sin acciones registradas</p>
-            )}
-            {filas.map(({ a, i }) => (
-                <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start">
-                    <textarea
-                        rows={2}
-                        value={a.Accion || ''}
-                        onChange={e => setAccion(i, 'Accion', e.target.value)}
-                        disabled={bloqueado}
-                        placeholder="Accion"
-                        className={`${inputCls} sm:col-span-6 resize-none`}
-                    />
-                    <input
-                        type="text"
-                        value={a.Responsable || ''}
-                        onChange={e => setAccion(i, 'Responsable', e.target.value)}
-                        disabled={bloqueado}
-                        placeholder="Responsable"
-                        className={`${inputCls} sm:col-span-3`}
-                    />
-                    <input
-                        type="date"
-                        value={a.Fecha || ''}
-                        onChange={e => setAccion(i, 'Fecha', e.target.value)}
-                        disabled={bloqueado}
-                        className={`${inputCls} sm:col-span-2`}
-                    />
-                    <div className="sm:col-span-1 flex items-center gap-1 pt-1">
-                        {a.PlanAccionId && (
-                            <span title="Ya tiene plan de accion creado">
-                                <ClipboardList className="w-3.5 h-3.5 text-emerald-400" />
-                            </span>
-                        )}
-                        {!bloqueado && (
-                            <button type="button" onClick={() => quitar(i)}
-                                className="p-1 text-textDim hover:text-red-400 rounded-lg transition-colors"
-                                title="Quitar fila">
-                                <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                        )}
-                    </div>
-                </div>
-            ))}
-            {!bloqueado && (
-                <button type="button" onClick={() => agregar(tipo)}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 rounded-lg transition-colors">
-                    <Plus className="w-3 h-3" /> Agregar accion
-                </button>
-            )}
-        </div>
-    );
-
-    const Seccion = ({ titulo, nota, children }) => (
-        <div className="space-y-2.5">
-            <div className="border-l-[3px] border-primary bg-primary/10 rounded-r-lg pl-3 pr-3 py-2">
-                <h4 className="text-[11px] font-extrabold text-primary uppercase tracking-widest">{titulo}</h4>
-                {nota && <p className="text-[10px] text-textMuted mt-0.5 normal-case tracking-normal">{nota}</p>}
-            </div>
-            {children}
-        </div>
-    );
 
     return (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
@@ -311,7 +315,8 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                         </Seccion>
 
                         <Seccion titulo="Correccion" nota="Accion para eliminar el problema o la no conformidad">
-                            <TablaAcciones filas={correcciones} tipo="Correccion" />
+                            <TablaAcciones filas={correcciones} tipo="Correccion"
+                                bloqueado={bloqueado} setAccion={setAccion} quitar={quitar} agregar={agregar} />
                         </Seccion>
 
                         <Seccion titulo="Analisis de la causa"
@@ -328,7 +333,8 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
 
                         <Seccion titulo="Accion correctiva / preventiva"
                             nota="Al finalizar la investigacion, estas acciones se guardan como planes de accion del ticket">
-                            <TablaAcciones filas={correctivas} tipo="Correctiva" />
+                            <TablaAcciones filas={correctivas} tipo="Correctiva"
+                                bloqueado={bloqueado} setAccion={setAccion} quitar={quitar} agregar={agregar} />
                         </Seccion>
 
                         <Seccion titulo="Evaluacion de la eficacia"
