@@ -1,4 +1,17 @@
 import { sql, connectDB } from '../config/db.js';
+import { BlobServiceClient } from '@azure/storage-blob';
+import crypto from 'crypto';
+import dotenv from 'dotenv';
+dotenv.config();
+
+const getBlobContainerClient = () => {
+    const blobServiceClient = BlobServiceClient.fromConnectionString(
+        process.env.AZURE_STORAGE_CONNECTION_STRING
+    );
+    return blobServiceClient.getContainerClient(
+        process.env.AZURE_PQRS_CONTAINER || 'pqrs-attachments'
+    );
+};
 
 // Campos de texto/fecha de la cabecera del F-035
 const CAMPOS = [
@@ -46,6 +59,17 @@ const cargarEficacia = async (pool, investigacion) => {
     return [];
 };
 
+const cargarEvidencias = async (pool, investigacionId) => {
+    const r = await pool.request()
+        .input('Id', sql.Int, investigacionId)
+        .query(`SELECT e.AttachmentId, e.Orden, a.FileName, a.MimeType
+                FROM PQRS_InvestigacionEvidencias e
+                INNER JOIN PQRS_Attachments a ON e.AttachmentId = a.Id
+                WHERE e.InvestigacionId = @Id
+                ORDER BY e.Orden, e.Id`);
+    return r.recordset;
+};
+
 // GET /api/investigacion/ticket/:ticketId
 export const getInvestigacionByTicket = async (req, res) => {
     try {
@@ -63,6 +87,7 @@ export const getInvestigacionByTicket = async (req, res) => {
         const investigacion = inv.recordset[0];
         investigacion.acciones = await cargarAcciones(pool, investigacion.Id);
         investigacion.eficacia = await cargarEficacia(pool, investigacion);
+        investigacion.evidencias = await cargarEvidencias(pool, investigacion.Id);
         res.json(investigacion);
     } catch (error) {
         console.error('Error fetching investigacion:', error);
@@ -74,7 +99,7 @@ export const getInvestigacionByTicket = async (req, res) => {
 export const saveInvestigacion = async (req, res) => {
     try {
         const { ticketId } = req.params;
-        const { acciones = [], eficacia = [] } = req.body;
+        const { acciones = [], eficacia = [], evidencias = [] } = req.body;
         const pool = await connectDB();
 
         const existente = await pool.request()
@@ -148,6 +173,21 @@ export const saveInvestigacion = async (req, res) => {
                 .query(`INSERT INTO PQRS_InvestigacionEficacia
                             (InvestigacionId, Metodo, EvidenciaEsperada, FechaEvaluacion, Orden)
                         VALUES (@InvestigacionId, @Metodo, @EvidenciaEsperada, @FechaEvaluacion, @Orden)`);
+        }
+
+        await pool.request()
+            .input('Id', sql.Int, investigacionId)
+            .query(`DELETE FROM PQRS_InvestigacionEvidencias WHERE InvestigacionId = @Id`);
+
+        for (const [i, attachmentId] of evidencias.entries()) {
+            const id = parseInt(attachmentId, 10);
+            if (!id) continue;
+            await pool.request()
+                .input('InvestigacionId', sql.Int, investigacionId)
+                .input('AttachmentId', sql.Int, id)
+                .input('Orden', sql.Int, i)
+                .query(`INSERT INTO PQRS_InvestigacionEvidencias (InvestigacionId, AttachmentId, Orden)
+                        VALUES (@InvestigacionId, @AttachmentId, @Orden)`);
         }
 
         res.json({ message: 'Investigacion guardada', investigacionId });
@@ -321,5 +361,74 @@ export const quitarFirmaInvestigacion = async (req, res) => {
     } catch (error) {
         console.error('Error removing firma:', error);
         res.status(500).json({ message: 'Error al retirar la firma' });
+    }
+};
+
+// POST /api/investigacion/ticket/:ticketId/evidencias
+// Sube fotos nuevas. Quedan como adjuntos normales del ticket (asi se ven en el
+// historial y se descargan igual que el resto) y ademas entran seleccionadas en
+// la evidencia fotografica de la investigacion.
+export const subirEvidencias = async (req, res) => {
+    try {
+        const { ticketId } = req.params;
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).json({ message: 'No se recibio ninguna imagen' });
+        }
+
+        const pool = await connectDB();
+        const inv = await pool.request()
+            .input('TicketId', sql.Int, ticketId)
+            .query(`SELECT Id FROM PQRS_Investigaciones WHERE TicketId = @TicketId`);
+
+        if (inv.recordset.length === 0) {
+            return res.status(404).json({ message: 'Primero guarda la investigacion' });
+        }
+        const investigacionId = inv.recordset[0].Id;
+
+        const orden = await pool.request()
+            .input('Id', sql.Int, investigacionId)
+            .query(`SELECT ISNULL(MAX(Orden), -1) AS Ultimo
+                    FROM PQRS_InvestigacionEvidencias WHERE InvestigacionId = @Id`);
+        let siguiente = orden.recordset[0].Ultimo + 1;
+
+        const containerClient = getBlobContainerClient();
+        await containerClient.createIfNotExists({ access: 'blob' });
+
+        const creados = [];
+        for (const file of req.files) {
+            if (!file.mimetype?.startsWith('image/')) continue;
+
+            const storedName = `${ticketId}/${crypto.randomUUID()}-${file.originalname}`;
+            await containerClient.getBlockBlobClient(storedName).uploadData(file.buffer, {
+                blobHTTPHeaders: { blobContentType: file.mimetype }
+            });
+
+            const adjunto = await pool.request()
+                .input('TicketId', sql.Int, ticketId)
+                .input('UploadedByUserId', sql.Int, req.user.userId)
+                .input('FileName', sql.NVarChar, file.originalname)
+                .input('StoredName', sql.NVarChar, storedName)
+                .input('MimeType', sql.NVarChar, file.mimetype)
+                .input('FileSize', sql.Int, file.size)
+                .query(`INSERT INTO PQRS_Attachments
+                            (TicketId, UploadedByUserId, FileName, StoredName, MimeType, FileSize)
+                        OUTPUT INSERTED.Id
+                        VALUES (@TicketId, @UploadedByUserId, @FileName, @StoredName, @MimeType, @FileSize)`);
+
+            const attachmentId = adjunto.recordset[0].Id;
+            await pool.request()
+                .input('InvestigacionId', sql.Int, investigacionId)
+                .input('AttachmentId', sql.Int, attachmentId)
+                .input('Orden', sql.Int, siguiente++)
+                .query(`INSERT INTO PQRS_InvestigacionEvidencias (InvestigacionId, AttachmentId, Orden)
+                        VALUES (@InvestigacionId, @AttachmentId, @Orden)`);
+
+            creados.push(attachmentId);
+        }
+
+        res.json({ message: 'Evidencia cargada', attachmentIds: creados });
+    } catch (error) {
+        console.error('Error uploading evidencias:', error);
+        res.status(500).json({ message: 'Error al subir la evidencia' });
     }
 };

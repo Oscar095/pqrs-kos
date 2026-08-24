@@ -1139,6 +1139,8 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                 <InvestigacionModal
                     ticket={ticket}
                     user={user}
+                    attachments={attachments}
+                    attachmentUrls={attachmentUrls}
                     onClose={() => setShowInvestigacion(false)}
                     onSaved={() => { fetchDetail(); if (onUpdate) onUpdate(); }}
                 />

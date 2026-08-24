@@ -608,6 +608,19 @@ export const initTables = async () => {
         ALTER TABLE PQRS_Investigaciones ADD FirmaAt DATETIME NULL;
     `);
 
+    // Evidencia fotografica de la investigacion: seleccion de cuales adjuntos
+    // del ticket se incluyen en el documento. Las fotos viven en PQRS_Attachments
+    // como cualquier otro adjunto; aqui solo se guarda que se eligio y su orden.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_InvestigacionEvidencias' AND xtype='U')
+      CREATE TABLE PQRS_InvestigacionEvidencias (
+        Id                INT PRIMARY KEY IDENTITY(1,1),
+        InvestigacionId   INT NOT NULL FOREIGN KEY REFERENCES PQRS_Investigaciones(Id),
+        AttachmentId      INT NOT NULL FOREIGN KEY REFERENCES PQRS_Attachments(Id),
+        Orden             INT DEFAULT 0
+      );
+    `);
+
     console.log('Database schema initialization complete.');
 };
 

@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import {
-    X, Save, CheckCircle2, Printer, Plus, Trash2, Loader2, ClipboardList, Lock, PenTool
+    X, Save, CheckCircle2, Printer, Plus, Trash2, Loader2, ClipboardList, Lock, PenTool, Camera, Check
 } from 'lucide-react';
 import { ticketCode } from '../utils/ticketCode';
 import { imprimirInvestigacion } from './investigacionPrint';
@@ -94,7 +94,9 @@ const TablaAcciones = ({ filas, tipo, bloqueado, setAccion, quitar, agregar }) =
     </div>
 );
 
-const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
+const esImagen = (mimeType) => mimeType && mimeType.startsWith('image/');
+
+const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {}, onClose, onSaved }) => {
     const [form, setForm] = useState(null);
     const [acciones, setAcciones] = useState([]);
     const [eficacia, setEficacia] = useState([]);
@@ -104,6 +106,9 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState('');
     const [firma, setFirma] = useState(null);   // firma estampada en la investigacion
+    const [evidencias, setEvidencias] = useState([]);   // AttachmentId elegidos
+    const [subiendoFoto, setSubiendoFoto] = useState(false);
+    const fotoRef = useRef(null);
 
     const puedeEditar = user?.roleId === 1 || user?.modules?.includes('investigacion');
     const bloqueado = estado === 'Finalizada' || !puedeEditar;
@@ -157,6 +162,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                     const evals = (d.eficacia || []).map(e => ({ ...e, FechaEvaluacion: soloFecha(e.FechaEvaluacion) }));
                     setEficacia(evals.length ? evals : [filaEficaciaVacia()]);
                     setEstado(d.Estado || 'Borrador');
+                    setEvidencias((d.evidencias || []).map(e => e.AttachmentId));
                     setFirma(d.FirmaImagen ? { imagen: d.FirmaImagen, nombre: d.FirmaNombre, userId: d.FirmaUserId, at: d.FirmaAt } : null);
                     setMeta({ finalizadaPor: d.FinalizadaPorNombre, finalizadaAt: d.FinalizadaAt });
                 } else {
@@ -193,7 +199,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
         setGuardando(true);
         try {
             await axios.put(`${API}/investigacion/ticket/${ticket.Id}`,
-                { ...form, acciones, eficacia }, { headers: authHdr() });
+                { ...form, acciones, eficacia, evidencias }, { headers: authHdr() });
 
             if (finalizar) {
                 const r = await axios.post(`${API}/investigacion/ticket/${ticket.Id}/finalizar`,
@@ -216,7 +222,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
         setError('');
         try {
             await axios.put(`${API}/investigacion/ticket/${ticket.Id}`,
-                { ...form, acciones, eficacia }, { headers: authHdr() });
+                { ...form, acciones, eficacia, evidencias }, { headers: authHdr() });
             await axios.post(`${API}/investigacion/ticket/${ticket.Id}/firmar`, {}, { headers: authHdr() });
             const res = await axios.get(`${API}/investigacion/ticket/${ticket.Id}`, { headers: authHdr() });
             setFirma(res.data?.FirmaImagen
@@ -240,6 +246,38 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
         }
     };
 
+    const alternarEvidencia = (attachmentId) =>
+        setEvidencias(prev => prev.includes(attachmentId)
+            ? prev.filter(id => id !== attachmentId)
+            : [...prev, attachmentId]);
+
+    // Las fotos nuevas se suben como adjuntos del ticket y entran seleccionadas.
+    // Antes hay que guardar, porque la evidencia cuelga de la investigacion.
+    const subirFotos = async (e) => {
+        const files = Array.from(e.target.files || []);
+        e.target.value = '';
+        if (!files.length) return;
+
+        setError('');
+        setSubiendoFoto(true);
+        try {
+            await axios.put(`${API}/investigacion/ticket/${ticket.Id}`,
+                { ...form, acciones, eficacia, evidencias }, { headers: authHdr() });
+
+            const fd = new FormData();
+            files.forEach(f => fd.append('fotos', f));
+            const r = await axios.post(`${API}/investigacion/ticket/${ticket.Id}/evidencias`, fd,
+                { headers: authHdr() });
+
+            setEvidencias(prev => [...prev, ...(r.data.attachmentIds || [])]);
+            onSaved?.();   // refresca los adjuntos del ticket en PqrsDetail
+        } catch (err) {
+            setError(err.response?.data?.message || 'No se pudo subir la evidencia');
+        } finally {
+            setSubiendoFoto(false);
+        }
+    };
+
     const reabrir = async () => {
         if (!window.confirm('Se reabrira la investigacion para edicion. Los planes de accion ya creados se conservan. ¿Continuar?')) return;
         try {
@@ -249,6 +287,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
     };
 
 
+    const imagenes = attachments.filter(a => esImagen(a.MimeType));
     const correcciones = acciones.map((a, i) => ({ a, i })).filter(x => x.a.Tipo === 'Correccion');
     const correctivas = acciones.map((a, i) => ({ a, i })).filter(x => x.a.Tipo !== 'Correccion');
 
@@ -468,6 +507,65 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                                 )}
                             </div>
                         </Seccion>
+
+                        <Seccion titulo="Evidencia fotografica"
+                            nota="Elige que fotos del reclamo se incluyen en el documento; puedes agregar otras">
+                            <div className="space-y-3">
+                                {imagenes.length === 0 ? (
+                                    <p className="text-xs text-textDim italic px-1">
+                                        El reclamo no tiene fotos adjuntas todavia
+                                    </p>
+                                ) : (
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                        {imagenes.map(att => {
+                                            const elegida = evidencias.includes(att.Id);
+                                            return (
+                                                <button
+                                                    key={att.Id}
+                                                    type="button"
+                                                    onClick={() => !bloqueado && alternarEvidencia(att.Id)}
+                                                    disabled={bloqueado}
+                                                    title={att.FileName}
+                                                    className={`relative aspect-video rounded-lg overflow-hidden border-2 transition-all ${
+                                                        elegida ? 'border-primary shadow-glow-blue' : 'border-white/10 opacity-70 hover:opacity-100'
+                                                    }`}
+                                                >
+                                                    {attachmentUrls[att.Id] ? (
+                                                        <img src={attachmentUrls[att.Id]} alt={att.FileName}
+                                                            className="w-full h-full object-cover" />
+                                                    ) : (
+                                                        <div className="flex items-center justify-center h-full bg-white/5">
+                                                            <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                                                        </div>
+                                                    )}
+                                                    {elegida && (
+                                                        <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-primary flex items-center justify-center">
+                                                            <Check className="w-3 h-3 text-white" />
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                <div className="flex flex-wrap items-center gap-3">
+                                    {!bloqueado && (
+                                        <button type="button" onClick={() => fotoRef.current?.click()} disabled={subiendoFoto}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-xl text-xs font-semibold transition-colors disabled:opacity-40">
+                                            {subiendoFoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                                            Subir otra foto
+                                        </button>
+                                    )}
+                                    <p className="text-[10px] text-textDim">
+                                        {evidencias.length} de {imagenes.length} foto(s) seleccionada(s) para el documento
+                                    </p>
+                                </div>
+
+                                <input ref={fotoRef} type="file" accept="image/*" multiple
+                                    className="hidden" onChange={subirFotos} />
+                            </div>
+                        </Seccion>
                     </div>
                 )}
 
@@ -476,7 +574,12 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                     <div className="p-4 sm:p-5 border-t border-white/5 flex flex-wrap items-center justify-end gap-2">
                         <button
                             type="button"
-                            onClick={() => imprimirInvestigacion({ ticket, form, acciones, eficacia, firma })}
+                            onClick={() => imprimirInvestigacion({
+                                ticket, form, acciones, eficacia, firma,
+                                fotos: evidencias
+                                    .map(id => ({ att: imagenes.find(a => a.Id === id), url: attachmentUrls[id] }))
+                                    .filter(f => f.att && f.url),
+                            })}
                             className="flex items-center gap-1.5 px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted hover:text-white rounded-xl text-xs font-semibold transition-colors"
                         >
                             <Printer className="w-3.5 h-3.5" /> Guardar en PDF

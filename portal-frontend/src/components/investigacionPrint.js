@@ -1,8 +1,11 @@
 import { ticketCode } from '../utils/ticketCode';
 
 // Vista de impresion del F-035. Se abre en una ventana aparte con su propio
-// HTML: asi el PDF sale en blanco y negro con el formato del documento, sin
-// arrastrar el tema oscuro del portal.
+// HTML: asi el PDF sale con formato de documento y no arrastra el tema oscuro
+// del portal.
+//
+// El diseno evita la reja de bordes tipo hoja de calculo: las secciones se
+// separan por color y espacio, y las tablas solo llevan lineas horizontales.
 
 const esc = (v) => String(v ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -15,56 +18,189 @@ const fecha = (v) => {
     return y && m && d ? `${d}/${m}/${y}` : String(v);
 };
 
-const filasAcciones = (acciones, tipo) => {
-    const filas = acciones.filter(a => (tipo === 'Correccion' ? a.Tipo === 'Correccion' : a.Tipo !== 'Correccion'))
-        .filter(a => (a.Accion || '').trim());
-    if (filas.length === 0) return '<tr><td colspan="3" class="vacio">Sin acciones registradas</td></tr>';
-    return filas.map(a => `
-        <tr>
+const dato = (etiqueta, valor) => `
+    <div class="dato">
+        <span class="et">${esc(etiqueta)}</span>
+        <span class="val">${esc(valor) || '<span class="sin">—</span>'}</span>
+    </div>`;
+
+const bloque = (titulo, contenido, nota = '') => `
+    <section class="bloque">
+        <h2>${esc(titulo)}${nota ? `<span class="nota">${esc(nota)}</span>` : ''}</h2>
+        ${contenido}
+    </section>`;
+
+const parrafo = (texto) => (texto && String(texto).trim())
+    ? `<div class="parrafo">${nl2br(texto)}</div>`
+    : '<div class="parrafo sin">Sin informacion registrada</div>';
+
+const tabla = (encabezados, filas, vacio) => {
+    if (filas.length === 0) return `<div class="parrafo sin">${esc(vacio)}</div>`;
+    return `
+    <table>
+        <thead>
+            <tr>${encabezados.map((h, i) => `<th${i > 0 ? ' class="c"' : ''}>${esc(h)}</th>`).join('')}</tr>
+        </thead>
+        <tbody>${filas.join('')}</tbody>
+    </table>`;
+};
+
+const filasAcciones = (acciones, tipo) => acciones
+    .filter(a => (tipo === 'Correccion' ? a.Tipo === 'Correccion' : a.Tipo !== 'Correccion'))
+    .filter(a => (a.Accion || '').trim())
+    .map((a, i) => `
+        <tr class="${i % 2 ? 'alt' : ''}">
             <td>${nl2br(a.Accion)}</td>
             <td class="c">${esc(a.Responsable)}</td>
-            <td class="c">${fecha(a.Fecha)}</td>
-        </tr>`).join('');
-};
+            <td class="c nowrap">${fecha(a.Fecha)}</td>
+        </tr>`);
 
-const filasEficacia = (eficacia) => {
-    const filas = eficacia.filter(e => (e.Metodo || '').trim() || (e.EvidenciaEsperada || '').trim() || e.FechaEvaluacion);
-    if (filas.length === 0) return '<tr><td colspan="3" class="vacio">Sin evaluaciones registradas</td></tr>';
-    return filas.map(e => `
-        <tr>
+const filasEficacia = (eficacia) => eficacia
+    .filter(e => (e.Metodo || '').trim() || (e.EvidenciaEsperada || '').trim() || e.FechaEvaluacion)
+    .map((e, i) => `
+        <tr class="${i % 2 ? 'alt' : ''}">
             <td>${nl2br(e.Metodo)}</td>
             <td>${esc(e.EvidenciaEsperada)}</td>
-            <td class="c">${fecha(e.FechaEvaluacion)}</td>
-        </tr>`).join('');
-};
+            <td class="c nowrap">${fecha(e.FechaEvaluacion)}</td>
+        </tr>`);
 
-export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = [], firma = null }) => {
+export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = [], firma = null, fotos = [] }) => {
     const codigo = ticketCode(ticket);
+    // Ruta absoluta: la ventana se abre en blanco y una ruta relativa no resolveria
+    const logo = `${window.location.origin}/logo-kos.png`;
+
     const html = `<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <title>${esc(codigo)} - Investigacion del reclamo</title>
 <style>
-  @page { size: letter; margin: 12mm; }
+  @page { size: letter; margin: 14mm 13mm; }
+
+  :root {
+    --azul: #009FE3;
+    --azul-oscuro: #0b6f9c;
+    --tinta: #16232e;
+    --suave: #5b6b78;
+    --linea: #dfe6ec;
+    --fondo: #f5f8fa;
+  }
+
   * { box-sizing: border-box; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #000; margin: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.45;
+    color: var(--tinta);
+    margin: 0;
+    /* Sin esto los navegadores omiten fondos y colores al imprimir */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* ── Encabezado ──────────────────────────────────────────────── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: linear-gradient(100deg, var(--azul) 0%, var(--azul-oscuro) 100%);
+    color: #fff;
+    border-radius: 10px;
+    padding: 12px 16px;
+  }
+  header img { height: 30px; width: auto; }
+  header .sep { width: 1px; height: 34px; background: rgba(255,255,255,.35); }
+  header h1 { font-size: 13pt; font-weight: 700; margin: 0; letter-spacing: .2px; }
+  header .sub { font-size: 7.5pt; opacity: .85; text-transform: uppercase; letter-spacing: 1.2px; margin-top: 2px; }
+  header .num { margin-left: auto; text-align: right; }
+  header .num small { display: block; font-size: 7pt; opacity: .85; text-transform: uppercase; letter-spacing: 1.2px; }
+  header .num strong { font-size: 16pt; font-weight: 700; letter-spacing: .5px; }
+
+  /* ── Ficha de datos ──────────────────────────────────────────── */
+  .ficha {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0 18px;
+    margin: 14px 0 4px;
+  }
+  .dato { padding: 6px 0; border-bottom: 1px solid var(--linea); }
+  .dato .et {
+    display: block; font-size: 6.8pt; text-transform: uppercase;
+    letter-spacing: 1.1px; color: var(--suave); font-weight: 700;
+  }
+  .dato .val { display: block; font-size: 9.5pt; margin-top: 1px; }
+  .sin { color: #9aa8b4; font-style: italic; }
+
+  /* ── Secciones ───────────────────────────────────────────────── */
+  .bloque { margin-top: 15px; page-break-inside: avoid; }
+  .bloque h2 {
+    font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.4px; color: var(--azul-oscuro);
+    margin: 0 0 7px; padding-left: 9px;
+    border-left: 3px solid var(--azul);
+  }
+  .bloque h2 .nota {
+    display: block; font-size: 7pt; font-weight: 400; text-transform: none;
+    letter-spacing: 0; color: var(--suave); margin-top: 2px;
+  }
+
+  .parrafo {
+    background: var(--fondo);
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: justify;
+  }
+
+  /* ── Tablas: solo lineas horizontales ────────────────────────── */
   table { width: 100%; border-collapse: collapse; }
-  td, th { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
-  .cab td { border: none; padding: 2px 6px; }
-  .titulo { font-size: 12pt; font-weight: bold; text-align: center; }
-  .marco { border: 1px solid #000; margin-bottom: 8px; }
-  .seccion { background: #d9d9d9; font-weight: bold; text-transform: uppercase; font-size: 8.5pt; }
-  .nota { font-weight: normal; text-transform: none; font-size: 7.5pt; }
-  .et { background: #f2f2f2; font-weight: bold; font-size: 7.5pt; text-transform: uppercase; white-space: nowrap; }
+  thead th {
+    font-size: 6.8pt; text-transform: uppercase; letter-spacing: 1.1px;
+    color: var(--suave); font-weight: 700; text-align: left;
+    padding: 0 10px 5px; border-bottom: 1.5px solid var(--azul);
+  }
+  tbody td { padding: 7px 10px; vertical-align: top; border-bottom: 1px solid var(--linea); }
+  tbody tr.alt td { background: var(--fondo); }
   .c { text-align: center; }
-  .vacio { text-align: center; font-style: italic; color: #555; }
-  .texto { min-height: 42px; }
-  .firma td { height: 46px; }
-  .pie { margin-top: 10px; font-size: 7pt; color: #444; text-align: right; }
+  .nowrap { white-space: nowrap; }
+
+  /* ── Firma ───────────────────────────────────────────────────── */
+  .firma { margin-top: 18px; display: flex; gap: 24px; page-break-inside: avoid; }
+  .firma .caja { flex: 1; }
+  .firma .linea-firma {
+    height: 52px; display: flex; align-items: flex-end;
+    border-bottom: 1px solid var(--tinta); margin-bottom: 5px;
+  }
+  .firma .linea-firma img { max-height: 50px; max-width: 80%; object-fit: contain; }
+  .firma .quien { font-size: 9pt; font-weight: 600; }
+  .firma .cargo { font-size: 8pt; color: var(--suave); }
+
+  /* ── Evidencia fotografica ───────────────────────────────────── */
+  .galeria { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .foto { break-inside: avoid; page-break-inside: avoid; }
+  .foto img {
+    width: 100%; height: 150px; object-fit: cover;
+    border-radius: 8px; border: 1px solid var(--linea); display: block;
+  }
+  .foto span {
+    display: block; font-size: 6.8pt; color: var(--suave);
+    margin-top: 3px; text-align: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  footer {
+    margin-top: 18px; padding-top: 7px; border-top: 1px solid var(--linea);
+    display: flex; justify-content: space-between;
+    font-size: 6.8pt; color: var(--suave);
+  }
+
+  /* ── Barra de la ventana, no se imprime ──────────────────────── */
+  .noprint { text-align: center; margin-bottom: 14px; }
+  .noprint button {
+    font: 600 10pt 'Segoe UI', Arial, sans-serif; color: #fff; cursor: pointer;
+    background: #009FE3; border: none; border-radius: 8px; padding: 9px 22px;
+  }
   @media print { .noprint { display: none; } }
-  .noprint { text-align: center; margin-bottom: 10px; }
-  .noprint button { font-size: 11pt; padding: 8px 18px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -73,76 +209,84 @@ export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = 
   <button onclick="window.print()">Imprimir / Guardar como PDF</button>
 </div>
 
-<div class="marco">
-  <table class="cab">
-    <tr>
-      <td style="width:22%">Proceso: SIG<br>Codigo: F-035<br>Version: 05</td>
-      <td class="titulo">ACCIONES PREVENTIVAS / CORRECTIVAS Y DE MEJORAMIENTO<br>(BASE CAPA)</td>
-      <td style="width:22%; text-align:right">N°<br><strong style="font-size:13pt">${esc(codigo)}</strong></td>
-    </tr>
-  </table>
+<header>
+  <img src="${logo}" alt="Kos Colombia">
+  <div class="sep"></div>
+  <div>
+    <h1>Investigacion del reclamo</h1>
+    <div class="sub">Acciones preventivas, correctivas y de mejoramiento</div>
+  </div>
+  <div class="num">
+    <small>Radicado</small>
+    <strong>${esc(codigo)}</strong>
+  </div>
+</header>
+
+<div class="ficha">
+  ${dato('Fecha de recepcion', fecha(form.FechaRecepcion))}
+  ${dato('Fuente', form.Fuente)}
+  ${dato('Tipo de accion', form.TipoAccion)}
+  ${dato('Cliente', form.ClienteNombre)}
+  ${dato('Tipo de defecto', form.TipoDefecto)}
+  ${dato('Proceso(s) involucrado(s)', form.ProcesosInvolucrados)}
+  ${dato('Reporta', form.ReportadoPor)}
+  ${dato('Fecha de respuesta', fecha(form.FechaRespuesta))}
+  ${dato('Elaborado por', form.ElaboradoPor)}
 </div>
 
-<table>
-  <tr>
-    <td class="et">Fecha de recepcion</td><td>${fecha(form.FechaRecepcion)}</td>
-    <td class="et">Nombre cliente</td><td colspan="3">${esc(form.ClienteNombre)}</td>
-  </tr>
-  <tr>
-    <td class="et">Fuente</td><td>${esc(form.Fuente)}</td>
-    <td class="et">Tipo de defecto</td><td colspan="3">${esc(form.TipoDefecto)}</td>
-  </tr>
-  <tr>
-    <td class="et">Tipo de accion</td><td>${esc(form.TipoAccion)}</td>
-    <td class="et">Proceso(s) involucrado(s)</td><td colspan="3">${esc(form.ProcesosInvolucrados)}</td>
-  </tr>
-  <tr>
-    <td class="et">Reporta</td><td colspan="3">${esc(form.ReportadoPor)}</td>
-    <td class="et">Fecha respuesta</td><td>${fecha(form.FechaRespuesta)}</td>
-  </tr>
-</table>
+${bloque('Descripcion de la no conformidad', parrafo(form.Descripcion),
+        'No conformidad real o potencial u oportunidad de mejora')}
 
-<table style="margin-top:8px">
-  <tr><td class="seccion">Descripcion de la no conformidad real o potencial u oportunidad de mejora</td></tr>
-  <tr><td class="texto">${nl2br(form.Descripcion)}</td></tr>
-</table>
+${bloque('Correccion',
+        tabla(['Accion', 'Responsable', 'Fecha'], filasAcciones(acciones, 'Correccion'),
+            'Sin acciones registradas'),
+        'Accion para eliminar el problema o la no conformidad')}
 
-<table style="margin-top:8px">
-  <tr><td colspan="3" class="seccion">Correccion <span class="nota">(Accion para eliminar el problema o la no conformidad)</span></td></tr>
-  <tr><th class="et" style="width:60%">Accion</th><th class="et">Responsable</th><th class="et">Fecha</th></tr>
-  ${filasAcciones(acciones, 'Correccion')}
-</table>
+${bloque('Analisis de la causa', parrafo(form.AnalisisCausa),
+        'Causa o causas por las que se presento la no conformidad')}
 
-<table style="margin-top:8px">
-  <tr><td class="seccion">Analisis de la causa <span class="nota">(causa o causas por la que se presento la no conformidad)</span></td></tr>
-  <tr><td class="texto">${nl2br(form.AnalisisCausa)}</td></tr>
-  <tr><td class="seccion">Causa raiz</td></tr>
-  <tr><td class="texto">${nl2br(form.CausaRaiz)}</td></tr>
-</table>
+${bloque('Causa raiz', parrafo(form.CausaRaiz))}
 
-<table style="margin-top:8px">
-  <tr><td colspan="3" class="seccion">Accion correctiva / preventiva <span class="nota">(acciones que permitiran eliminar las causas reales o potenciales)</span></td></tr>
-  <tr><th class="et" style="width:60%">Accion</th><th class="et">Responsable</th><th class="et">Fecha</th></tr>
-  ${filasAcciones(acciones, 'Correctiva')}
-</table>
+${bloque('Accion correctiva / preventiva',
+        tabla(['Accion', 'Responsable', 'Fecha'], filasAcciones(acciones, 'Correctiva'),
+            'Sin acciones registradas'),
+        'Acciones que permitiran eliminar las causas reales o potenciales')}
 
-<table style="margin-top:8px">
-  <tr><td colspan="3" class="seccion">Evaluacion de la eficacia</td></tr>
-  <tr><th class="et" style="width:60%">Metodo</th><th class="et">Evidencia esperada</th><th class="et">Fecha de evaluacion</th></tr>
-  ${filasEficacia(eficacia)}
-</table>
+${bloque('Evaluacion de la eficacia',
+        tabla(['Metodo', 'Evidencia esperada', 'Fecha de evaluacion'], filasEficacia(eficacia),
+            'Sin evaluaciones registradas'))}
 
-<table style="margin-top:8px" class="firma">
-  <tr><td colspan="2" class="seccion" style="height:auto">Firma</td></tr>
-  <tr>
-    <td style="width:50%">Elaborado por: ${esc(form.ElaboradoPor)}<br>Cargo: ${esc(form.CargoElaborado)}</td>
-    <td>Firma:${firma?.imagen
-        ? `<br><img src="${firma.imagen}" alt="Firma" style="max-height:60px;max-width:90%;object-fit:contain">`
-        : ''}</td>
-  </tr>
-</table>
+<div class="firma">
+  <div class="caja">
+    <div class="linea-firma">
+      ${firma?.imagen ? `<img src="${firma.imagen}" alt="Firma">` : ''}
+    </div>
+    <div class="quien">${esc(form.ElaboradoPor) || '&nbsp;'}</div>
+    <div class="cargo">${esc(form.CargoElaborado) || 'Elaborado por'}</div>
+  </div>
+  <div class="caja">
+    <div class="linea-firma"></div>
+    <div class="quien">&nbsp;</div>
+    <div class="cargo">Recibido / Revisado</div>
+  </div>
+</div>
 
-<p class="pie">Generado desde el portal PQRS &middot; ${new Date().toLocaleString('es-CO')}</p>
+${fotos.length > 0 ? `
+<section class="bloque">
+  <h2>Evidencia fotografica<span class="nota">Registro grafico del reclamo</span></h2>
+  <div class="galeria">
+    ${fotos.map(f => `
+      <figure class="foto" style="margin:0">
+        <img src="${f.url}" alt="${esc(f.att.FileName)}">
+        <span>${esc(f.att.FileName)}</span>
+      </figure>`).join('')}
+  </div>
+</section>` : ''}
+
+<footer>
+  <span>Proceso SIG &middot; Formato F-035 &middot; Version 05</span>
+  <span>Portal PQRS &middot; ${new Date().toLocaleString('es-CO')}</span>
+</footer>
 
 </body>
 </html>`;
