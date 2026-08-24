@@ -495,6 +495,62 @@ export const initTables = async () => {
           ON PQRS_Tickets (Tipo, Consecutivo) WHERE Consecutivo IS NOT NULL;
     `);
 
+    // ── Investigacion del reclamo (formato F-035, hoja BASE CAPA) ─────────────
+    // Una investigacion por ticket. El consecutivo del Excel se reemplaza por el
+    // codigo del ticket, que ya es unico por tipo.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_Investigaciones' AND xtype='U')
+      CREATE TABLE PQRS_Investigaciones (
+        Id                    INT PRIMARY KEY IDENTITY(1,1),
+        TicketId              INT NOT NULL FOREIGN KEY REFERENCES PQRS_Tickets(Id),
+        FechaRecepcion        DATE NULL,
+        ClienteNombre         NVARCHAR(300) NULL,
+        Fuente                NVARCHAR(150) NULL,
+        TipoDefecto           NVARCHAR(200) NULL,
+        TipoAccion            NVARCHAR(100) NULL,
+        ProcesosInvolucrados  NVARCHAR(300) NULL,
+        ReportadoPor          NVARCHAR(300) NULL,
+        FechaRespuesta        DATE NULL,
+        Descripcion           NVARCHAR(MAX) NULL,
+        AnalisisCausa         NVARCHAR(MAX) NULL,
+        CausaRaiz             NVARCHAR(MAX) NULL,
+        ElaboradoPor          NVARCHAR(200) NULL,
+        CargoElaborado        NVARCHAR(200) NULL,
+        EficaciaMetodo        NVARCHAR(MAX) NULL,
+        EficaciaEvidencia     NVARCHAR(MAX) NULL,
+        EficaciaFecha         DATE NULL,
+        Estado                NVARCHAR(30) DEFAULT 'Borrador',
+        FinalizadaAt          DATETIME NULL,
+        FinalizadaPorUserId   INT NULL FOREIGN KEY REFERENCES PQRS_Users(Id),
+        CreatedByUserId       INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        CreatedAt             DATETIME DEFAULT GETDATE(),
+        UpdatedAt             DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    // Una sola investigacion por ticket
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='UX_Investigaciones_TicketId')
+        CREATE UNIQUE INDEX UX_Investigaciones_TicketId ON PQRS_Investigaciones (TicketId);
+    `);
+
+    // Acciones del formato: Tipo 'Correccion' (inmediata) o 'Correctiva'
+    // (correctiva/preventiva). Las 'Correctiva' se vuelcan a PQRS_PlanesAccion
+    // al finalizar; PlanAccionId guarda ese vinculo para no duplicarlas.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_InvestigacionAcciones' AND xtype='U')
+      CREATE TABLE PQRS_InvestigacionAcciones (
+        Id                INT PRIMARY KEY IDENTITY(1,1),
+        InvestigacionId   INT NOT NULL FOREIGN KEY REFERENCES PQRS_Investigaciones(Id),
+        Tipo              NVARCHAR(20) NOT NULL,
+        Accion            NVARCHAR(1000) NULL,
+        Responsable       NVARCHAR(200) NULL,
+        Fecha             DATE NULL,
+        PlanAccionId      INT NULL FOREIGN KEY REFERENCES PQRS_PlanesAccion(Id),
+        Orden             INT DEFAULT 0
+      );
+    `);
+
     console.log('Database schema initialization complete.');
 };
 

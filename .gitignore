@@ -84,3 +84,6 @@ coverage/
 # Misc
 *.local
 kxweb-ref/
+
+# Documento fuente del formato F-035 (no hace parte del despliegue)
+*.xlsm

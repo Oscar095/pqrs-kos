@@ -27,3 +27,21 @@ export const requireRole = (allowedRoles) => {
         next();
     };
 };
+
+// Permite el acceso a Admin (rol 1) o a quien tenga concedido el modulo indicado.
+// Los modulos viajan en el token como lista separada por comas.
+export const requireModule = (moduleKey) => {
+    return (req, res, next) => {
+        if (!req.user) {
+            return res.status(403).json({ message: 'No tienes permisos para realizar esta acción.' });
+        }
+        if (req.user.roleId === 1) return next();
+
+        const modules = typeof req.user.modules === 'string'
+            ? req.user.modules.split(',').map(m => m.trim())
+            : (req.user.modules || []);
+
+        if (modules.includes(moduleKey)) return next();
+        return res.status(403).json({ message: 'No tienes permisos para realizar esta acción.' });
+    };
+};

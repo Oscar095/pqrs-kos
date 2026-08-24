@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
-import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil, AlertTriangle } from 'lucide-react';
+import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil, AlertTriangle, FlaskConical } from 'lucide-react';
 import { ticketCode } from './utils/ticketCode';
+import InvestigacionModal from './components/InvestigacionModal';
 
 const API = '/api';
 const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -39,6 +40,9 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const [showPlanesList, setShowPlanesList] = useState(false);
     const [aprobadores, setAprobadores] = useState([]);
     const canEditPlanes = [1, 2, 3].includes(user.roleId);
+    const canEditInvestigacion = user?.roleId === 1 || user?.modules?.includes('investigacion');
+    const [showInvestigacion, setShowInvestigacion] = useState(false);
+    const [investigacionEstado, setInvestigacionEstado] = useState(null);
     const canDeleteHistory = user?.roleId === 1 || user?.modules?.includes('eliminar_historial');
     const canEditPqrs = user?.roleId === 1 || user?.modules?.includes('editar_pqrs');
     const canDeletePqrs = user?.roleId === 1 || user?.modules?.includes('eliminar_pqrs');
@@ -111,6 +115,11 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                 const planesRes = await axios.get(`${API}/planes-accion/ticket/${ticketId}`, { headers });
                 setPlanes(planesRes.data);
             } catch { setPlanes([]); }
+            // Estado de la investigación, para el rótulo del botón
+            try {
+                const invRes = await axios.get(`${API}/investigacion/ticket/${ticketId}`, { headers });
+                setInvestigacionEstado(invRes.data?.Estado || null);
+            } catch { setInvestigacionEstado(null); }
         } catch (err) {
             setError('Error al cargar los detalles del ticket');
         } finally {
@@ -482,6 +491,29 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                     ))}
                                 </ul>
                             )}
+                        </div>
+
+                        {/* Investigación del reclamo (F-035) */}
+                        <div className="glass border border-white/5 p-3 md:p-4 rounded-xl">
+                            <h3 className="text-[10px] font-bold text-textDim uppercase tracking-widest mb-3 flex items-center gap-2">
+                                <FlaskConical className="w-3 h-3" /> Investigacion
+                            </h3>
+                            <button onClick={() => setShowInvestigacion(true)}
+                                className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors border ${
+                                    investigacionEstado === 'Finalizada'
+                                        ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'
+                                        : 'bg-primary/10 hover:bg-primary/20 text-primary border-primary/20'
+                                }`}>
+                                <FlaskConical className="w-3.5 h-3.5" />
+                                {investigacionEstado === 'Finalizada'
+                                    ? 'INVESTIGACION FINALIZADA'
+                                    : investigacionEstado === 'Borrador'
+                                        ? 'CONTINUAR INVESTIGACION'
+                                        : canEditInvestigacion ? 'INVESTIGACION' : 'VER INVESTIGACION'}
+                            </button>
+                            <p className="text-[10px] text-textDim mt-2 leading-snug">
+                                Formato F-035. Al finalizarla, las acciones correctivas se guardan como planes de accion.
+                            </p>
                         </div>
 
                         {/* Planes de Acción */}
@@ -1100,6 +1132,16 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* Investigación del reclamo (F-035) */}
+            {showInvestigacion && ticket && (
+                <InvestigacionModal
+                    ticket={ticket}
+                    user={user}
+                    onClose={() => setShowInvestigacion(false)}
+                    onSaved={() => { fetchDetail(); if (onUpdate) onUpdate(); }}
+                />
             )}
         </div>
     );

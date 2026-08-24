@@ -1,0 +1,389 @@
+import { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
+import {
+    X, Save, CheckCircle2, Printer, Plus, Trash2, Loader2, ClipboardList, Lock
+} from 'lucide-react';
+import { ticketCode } from '../utils/ticketCode';
+import { imprimirInvestigacion } from './investigacionPrint';
+
+const API = '/api';
+const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
+
+// Listas del F-035 (hoja "Datos" del Excel)
+const FUENTES = [
+    'Auditoria Interna', 'Auditoria Externa', 'Auditoria Cliente', 'Producto No Conforme',
+    'Quejas y Reclamos Cliente', 'Quejas y Reclamos Proveedor', 'Quejas y Reclamos interna',
+    'Evaluación cliente',
+];
+const TIPOS_ACCION = ['Acción correctiva', 'Acción preventiva', 'Acción de mejora'];
+
+const soloFecha = (v) => (v ? String(v).slice(0, 10) : '');
+
+const filaVacia = (tipo) => ({ Id: null, Tipo: tipo, Accion: '', Responsable: '', Fecha: '' });
+
+const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
+    const [form, setForm] = useState(null);
+    const [acciones, setAcciones] = useState([]);
+    const [estado, setEstado] = useState('Borrador');
+    const [meta, setMeta] = useState({});
+    const [cargando, setCargando] = useState(true);
+    const [guardando, setGuardando] = useState(false);
+    const [error, setError] = useState('');
+
+    const puedeEditar = user?.roleId === 1 || user?.modules?.includes('investigacion');
+    const bloqueado = estado === 'Finalizada' || !puedeEditar;
+
+    // Prellena desde el ticket lo que el portal ya sabe, para no re-digitarlo
+    const desdeTicket = useCallback(() => ({
+        FechaRecepcion: soloFecha(ticket.CreatedAt),
+        ClienteNombre: ticket.Cliente_Nombre || '',
+        Fuente: ticket.Tipo === 'Externa' ? 'Quejas y Reclamos Cliente' : 'Quejas y Reclamos interna',
+        TipoDefecto: ticket.MotivoDetalleNombre || '',
+        TipoAccion: 'Acción correctiva',
+        ProcesosInvolucrados: ticket.AreaDetecta || '',
+        ReportadoPor: ticket.CreatedByName || '',
+        FechaRespuesta: '',
+        Descripcion: ticket.Descripcion || '',
+        AnalisisCausa: '',
+        CausaRaiz: '',
+        ElaboradoPor: user?.name || '',
+        CargoElaborado: '',
+        EficaciaMetodo: '',
+        EficaciaEvidencia: '',
+        EficaciaFecha: '',
+    }), [ticket, user]);
+
+    useEffect(() => {
+        let vivo = true;
+        axios.get(`${API}/investigacion/ticket/${ticket.Id}`, { headers: authHdr() })
+            .then(res => {
+                if (!vivo) return;
+                if (res.data) {
+                    const d = res.data;
+                    setForm({
+                        FechaRecepcion: soloFecha(d.FechaRecepcion),
+                        ClienteNombre: d.ClienteNombre || '',
+                        Fuente: d.Fuente || '',
+                        TipoDefecto: d.TipoDefecto || '',
+                        TipoAccion: d.TipoAccion || '',
+                        ProcesosInvolucrados: d.ProcesosInvolucrados || '',
+                        ReportadoPor: d.ReportadoPor || '',
+                        FechaRespuesta: soloFecha(d.FechaRespuesta),
+                        Descripcion: d.Descripcion || '',
+                        AnalisisCausa: d.AnalisisCausa || '',
+                        CausaRaiz: d.CausaRaiz || '',
+                        ElaboradoPor: d.ElaboradoPor || '',
+                        CargoElaborado: d.CargoElaborado || '',
+                        EficaciaMetodo: d.EficaciaMetodo || '',
+                        EficaciaEvidencia: d.EficaciaEvidencia || '',
+                        EficaciaFecha: soloFecha(d.EficaciaFecha),
+                    });
+                    setAcciones((d.acciones || []).map(a => ({ ...a, Fecha: soloFecha(a.Fecha) })));
+                    setEstado(d.Estado || 'Borrador');
+                    setMeta({ finalizadaPor: d.FinalizadaPorNombre, finalizadaAt: d.FinalizadaAt });
+                } else {
+                    setForm(desdeTicket());
+                    setAcciones([filaVacia('Correccion'), filaVacia('Correctiva')]);
+                }
+            })
+            .catch(() => { if (vivo) { setForm(desdeTicket()); setAcciones([filaVacia('Correccion'), filaVacia('Correctiva')]); } })
+            .finally(() => { if (vivo) setCargando(false); });
+        return () => { vivo = false; };
+    }, [ticket.Id, desdeTicket]);
+
+    const set = (campo) => (e) => setForm(f => ({ ...f, [campo]: e.target.value }));
+
+    const setAccion = (idx, campo, valor) =>
+        setAcciones(prev => prev.map((a, i) => (i === idx ? { ...a, [campo]: valor } : a)));
+
+    const agregar = (tipo) => setAcciones(prev => [...prev, filaVacia(tipo)]);
+    const quitar = (idx) => setAcciones(prev => prev.filter((_, i) => i !== idx));
+
+    const guardar = async ({ finalizar = false } = {}) => {
+        setError('');
+        setGuardando(true);
+        try {
+            await axios.put(`${API}/investigacion/ticket/${ticket.Id}`,
+                { ...form, acciones }, { headers: authHdr() });
+
+            if (finalizar) {
+                const r = await axios.post(`${API}/investigacion/ticket/${ticket.Id}/finalizar`,
+                    {}, { headers: authHdr() });
+                setEstado('Finalizada');
+                alert(`Investigacion finalizada. Se crearon ${r.data.planesCreados} plan(es) de accion.`);
+            }
+            onSaved?.();
+            if (finalizar) onClose();
+        } catch (e) {
+            setError(e.response?.data?.message || 'No se pudo guardar la investigacion');
+        } finally {
+            setGuardando(false);
+        }
+    };
+
+    const reabrir = async () => {
+        if (!window.confirm('Se reabrira la investigacion para edicion. Los planes de accion ya creados se conservan. ¿Continuar?')) return;
+        try {
+            await axios.post(`${API}/investigacion/ticket/${ticket.Id}/reabrir`, {}, { headers: authHdr() });
+            setEstado('Borrador');
+        } catch { setError('No se pudo reabrir la investigacion'); }
+    };
+
+    const inputCls = 'w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim disabled:opacity-60';
+    const labelCls = 'block text-[10px] font-bold text-textDim uppercase tracking-widest mb-1';
+
+    const correcciones = acciones.map((a, i) => ({ a, i })).filter(x => x.a.Tipo === 'Correccion');
+    const correctivas = acciones.map((a, i) => ({ a, i })).filter(x => x.a.Tipo !== 'Correccion');
+
+    const TablaAcciones = ({ filas, tipo }) => (
+        <div className="space-y-2">
+            {filas.length === 0 && (
+                <p className="text-xs text-textDim italic px-1">Sin acciones registradas</p>
+            )}
+            {filas.map(({ a, i }) => (
+                <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start">
+                    <textarea
+                        rows={2}
+                        value={a.Accion || ''}
+                        onChange={e => setAccion(i, 'Accion', e.target.value)}
+                        disabled={bloqueado}
+                        placeholder="Accion"
+                        className={`${inputCls} sm:col-span-6 resize-none`}
+                    />
+                    <input
+                        type="text"
+                        value={a.Responsable || ''}
+                        onChange={e => setAccion(i, 'Responsable', e.target.value)}
+                        disabled={bloqueado}
+                        placeholder="Responsable"
+                        className={`${inputCls} sm:col-span-3`}
+                    />
+                    <input
+                        type="date"
+                        value={a.Fecha || ''}
+                        onChange={e => setAccion(i, 'Fecha', e.target.value)}
+                        disabled={bloqueado}
+                        className={`${inputCls} sm:col-span-2`}
+                    />
+                    <div className="sm:col-span-1 flex items-center gap-1 pt-1">
+                        {a.PlanAccionId && (
+                            <span title="Ya tiene plan de accion creado">
+                                <ClipboardList className="w-3.5 h-3.5 text-emerald-400" />
+                            </span>
+                        )}
+                        {!bloqueado && (
+                            <button type="button" onClick={() => quitar(i)}
+                                className="p-1 text-textDim hover:text-red-400 rounded-lg transition-colors"
+                                title="Quitar fila">
+                                <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </div>
+                </div>
+            ))}
+            {!bloqueado && (
+                <button type="button" onClick={() => agregar(tipo)}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                    <Plus className="w-3 h-3" /> Agregar accion
+                </button>
+            )}
+        </div>
+    );
+
+    const Seccion = ({ titulo, nota, children }) => (
+        <div className="space-y-2">
+            <div>
+                <h4 className="text-xs font-bold text-white uppercase tracking-wide">{titulo}</h4>
+                {nota && <p className="text-[10px] text-textDim mt-0.5">{nota}</p>}
+            </div>
+            {children}
+        </div>
+    );
+
+    return (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
+            <div className="glass-card border border-white/10 rounded-2xl w-full max-w-4xl max-h-[95vh] flex flex-col">
+
+                {/* Encabezado */}
+                <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-white/5">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-base font-bold text-white">Investigacion del reclamo</h3>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-white/5 text-textMuted border-white/10">
+                                F-035
+                            </span>
+                            {estado === 'Finalizada' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 flex items-center gap-1">
+                                    <Lock className="w-2.5 h-2.5" /> Finalizada
+                                </span>
+                            )}
+                        </div>
+                        <p className="text-[11px] text-textDim mt-1">
+                            N° <span className="font-mono font-bold text-primary">{ticketCode(ticket)}</span>
+                            {ticket.Cliente_Nombre ? ` · ${ticket.Cliente_Nombre}` : ''}
+                            {meta.finalizadaPor ? ` · finalizada por ${meta.finalizadaPor}` : ''}
+                        </p>
+                    </div>
+                    <button onClick={onClose} className="p-1.5 text-textDim hover:text-white hover:bg-white/5 rounded-lg transition-colors flex-shrink-0">
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+
+                {cargando ? (
+                    <div className="py-16 flex items-center justify-center">
+                        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    </div>
+                ) : (
+                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+
+                        {error && (
+                            <div className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-400">
+                                {error}
+                            </div>
+                        )}
+                        {!puedeEditar && (
+                            <div className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-textMuted">
+                                Solo puedes consultar e imprimir esta investigacion. Para diligenciarla necesitas el permiso "Investigacion del reclamo".
+                            </div>
+                        )}
+
+                        {/* Cabecera del formato */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label className={labelCls}>Fecha de recepcion</label>
+                                <input type="date" value={form.FechaRecepcion} onChange={set('FechaRecepcion')} disabled={bloqueado} className={inputCls} />
+                            </div>
+                            <div className="sm:col-span-2">
+                                <label className={labelCls}>Nombre cliente</label>
+                                <input type="text" value={form.ClienteNombre} onChange={set('ClienteNombre')} disabled={bloqueado} className={inputCls} />
+                            </div>
+                            <div>
+                                <label className={labelCls}>Fuente</label>
+                                <select value={form.Fuente} onChange={set('Fuente')} disabled={bloqueado} className={inputCls} style={{ background: '#0f1923' }}>
+                                    <option value="">—</option>
+                                    {FUENTES.map(f => <option key={f} value={f} style={{ background: '#0f1923' }}>{f}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className={labelCls}>Tipo de defecto</label>
+                                <input type="text" value={form.TipoDefecto} onChange={set('TipoDefecto')} disabled={bloqueado} className={inputCls} />
+                            </div>
+                            <div>
+                                <label className={labelCls}>Tipo de accion</label>
+                                <select value={form.TipoAccion} onChange={set('TipoAccion')} disabled={bloqueado} className={inputCls} style={{ background: '#0f1923' }}>
+                                    <option value="">—</option>
+                                    {TIPOS_ACCION.map(t => <option key={t} value={t} style={{ background: '#0f1923' }}>{t}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label className={labelCls}>Proceso(s) involucrado(s)</label>
+                                <input type="text" value={form.ProcesosInvolucrados} onChange={set('ProcesosInvolucrados')} disabled={bloqueado} className={inputCls} />
+                            </div>
+                            <div>
+                                <label className={labelCls}>Reporta (nombre y cargo)</label>
+                                <input type="text" value={form.ReportadoPor} onChange={set('ReportadoPor')} disabled={bloqueado} className={inputCls} />
+                            </div>
+                            <div>
+                                <label className={labelCls}>Fecha de respuesta</label>
+                                <input type="date" value={form.FechaRespuesta} onChange={set('FechaRespuesta')} disabled={bloqueado} className={inputCls} />
+                            </div>
+                        </div>
+
+                        <Seccion titulo="Descripcion de la no conformidad real o potencial u oportunidad de mejora">
+                            <textarea rows={4} value={form.Descripcion} onChange={set('Descripcion')} disabled={bloqueado}
+                                className={`${inputCls} resize-y`} />
+                        </Seccion>
+
+                        <Seccion titulo="Correccion" nota="Accion para eliminar el problema o la no conformidad">
+                            <TablaAcciones filas={correcciones} tipo="Correccion" />
+                        </Seccion>
+
+                        <Seccion titulo="Analisis de la causa"
+                            nota="Los cinco porque: cada pregunta con su respuesta, hasta llegar a la causa raiz">
+                            <textarea rows={8} value={form.AnalisisCausa} onChange={set('AnalisisCausa')} disabled={bloqueado}
+                                placeholder={'¿Por que ...?\nPorque ...\n¿Por que ...?\nPorque ...'}
+                                className={`${inputCls} resize-y`} />
+                        </Seccion>
+
+                        <Seccion titulo="Causa raiz">
+                            <textarea rows={3} value={form.CausaRaiz} onChange={set('CausaRaiz')} disabled={bloqueado}
+                                className={`${inputCls} resize-y`} />
+                        </Seccion>
+
+                        <Seccion titulo="Accion correctiva / preventiva"
+                            nota="Al finalizar la investigacion, estas acciones se guardan como planes de accion del ticket">
+                            <TablaAcciones filas={correctivas} tipo="Correctiva" />
+                        </Seccion>
+
+                        <Seccion titulo="Evaluacion de la eficacia">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="sm:col-span-3">
+                                    <label className={labelCls}>Metodo</label>
+                                    <textarea rows={3} value={form.EficaciaMetodo} onChange={set('EficaciaMetodo')} disabled={bloqueado}
+                                        className={`${inputCls} resize-y`} />
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <label className={labelCls}>Evidencia esperada</label>
+                                    <input type="text" value={form.EficaciaEvidencia} onChange={set('EficaciaEvidencia')} disabled={bloqueado} className={inputCls} />
+                                </div>
+                                <div>
+                                    <label className={labelCls}>Fecha de evaluacion</label>
+                                    <input type="date" value={form.EficaciaFecha} onChange={set('EficaciaFecha')} disabled={bloqueado} className={inputCls} />
+                                </div>
+                            </div>
+                        </Seccion>
+
+                        <Seccion titulo="Firma">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className={labelCls}>Elaborado por</label>
+                                    <input type="text" value={form.ElaboradoPor} onChange={set('ElaboradoPor')} disabled={bloqueado} className={inputCls} />
+                                </div>
+                                <div>
+                                    <label className={labelCls}>Cargo</label>
+                                    <input type="text" value={form.CargoElaborado} onChange={set('CargoElaborado')} disabled={bloqueado} className={inputCls} />
+                                </div>
+                            </div>
+                        </Seccion>
+                    </div>
+                )}
+
+                {/* Acciones */}
+                {!cargando && (
+                    <div className="p-4 sm:p-5 border-t border-white/5 flex flex-wrap items-center justify-end gap-2">
+                        <button
+                            type="button"
+                            onClick={() => imprimirInvestigacion({ ticket, form, acciones })}
+                            className="flex items-center gap-1.5 px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted hover:text-white rounded-xl text-xs font-semibold transition-colors"
+                        >
+                            <Printer className="w-3.5 h-3.5" /> Guardar en PDF
+                        </button>
+
+                        {estado === 'Finalizada' && puedeEditar && (
+                            <button type="button" onClick={reabrir}
+                                className="px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted hover:text-white rounded-xl text-xs font-semibold transition-colors">
+                                Reabrir
+                            </button>
+                        )}
+
+                        {!bloqueado && (
+                            <>
+                                <button type="button" onClick={() => guardar()} disabled={guardando}
+                                    className="flex items-center gap-1.5 px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-xl text-xs font-semibold transition-colors disabled:opacity-40">
+                                    <Save className="w-3.5 h-3.5" /> Guardar borrador
+                                </button>
+                                <button type="button" onClick={() => guardar({ finalizar: true })} disabled={guardando}
+                                    className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-primary to-primary-dark text-white rounded-xl text-xs font-bold transition-all disabled:opacity-40 hover:shadow-glow-blue">
+                                    {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                                    Finalizar investigacion
+                                </button>
+                            </>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};
+
+export default InvestigacionModal;

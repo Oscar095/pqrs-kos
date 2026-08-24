@@ -1,0 +1,214 @@
+import { sql, connectDB } from '../config/db.js';
+
+// Campos de texto/fecha de la cabecera del F-035
+const CAMPOS = [
+    ['FechaRecepcion', sql.Date], ['ClienteNombre', sql.NVarChar], ['Fuente', sql.NVarChar],
+    ['TipoDefecto', sql.NVarChar], ['TipoAccion', sql.NVarChar], ['ProcesosInvolucrados', sql.NVarChar],
+    ['ReportadoPor', sql.NVarChar], ['FechaRespuesta', sql.Date], ['Descripcion', sql.NVarChar],
+    ['AnalisisCausa', sql.NVarChar], ['CausaRaiz', sql.NVarChar], ['ElaboradoPor', sql.NVarChar],
+    ['CargoElaborado', sql.NVarChar], ['EficaciaMetodo', sql.NVarChar],
+    ['EficaciaEvidencia', sql.NVarChar], ['EficaciaFecha', sql.Date],
+];
+
+const vacioANull = (v) => (v === '' || v === undefined ? null : v);
+
+const cargarAcciones = async (pool, investigacionId) => {
+    const r = await pool.request()
+        .input('Id', sql.Int, investigacionId)
+        .query(`SELECT Id, Tipo, Accion, Responsable, Fecha, PlanAccionId, Orden
+                FROM PQRS_InvestigacionAcciones
+                WHERE InvestigacionId = @Id
+                ORDER BY Tipo, Orden, Id`);
+    return r.recordset;
+};
+
+// GET /api/investigacion/ticket/:ticketId
+export const getInvestigacionByTicket = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const inv = await pool.request()
+            .input('TicketId', sql.Int, req.params.ticketId)
+            .query(`SELECT i.*, u.Name AS CreadaPorNombre, f.Name AS FinalizadaPorNombre
+                    FROM PQRS_Investigaciones i
+                    LEFT JOIN PQRS_Users u ON i.CreatedByUserId = u.Id
+                    LEFT JOIN PQRS_Users f ON i.FinalizadaPorUserId = f.Id
+                    WHERE i.TicketId = @TicketId`);
+
+        if (inv.recordset.length === 0) return res.json(null);
+
+        const investigacion = inv.recordset[0];
+        investigacion.acciones = await cargarAcciones(pool, investigacion.Id);
+        res.json(investigacion);
+    } catch (error) {
+        console.error('Error fetching investigacion:', error);
+        res.status(500).json({ message: 'Error al obtener la investigacion' });
+    }
+};
+
+// PUT /api/investigacion/ticket/:ticketId — crea o actualiza el borrador
+export const saveInvestigacion = async (req, res) => {
+    try {
+        const { ticketId } = req.params;
+        const { acciones = [] } = req.body;
+        const pool = await connectDB();
+
+        const existente = await pool.request()
+            .input('TicketId', sql.Int, ticketId)
+            .query(`SELECT Id, Estado FROM PQRS_Investigaciones WHERE TicketId = @TicketId`);
+
+        const aplicarCampos = (request) => {
+            CAMPOS.forEach(([nombre, tipo]) => request.input(nombre, tipo, vacioANull(req.body[nombre])));
+            return request;
+        };
+
+        let investigacionId;
+        if (existente.recordset.length === 0) {
+            const r = await aplicarCampos(pool.request())
+                .input('TicketId', sql.Int, ticketId)
+                .input('CreatedByUserId', sql.Int, req.user.userId)
+                .query(`
+                    INSERT INTO PQRS_Investigaciones
+                        (TicketId, ${CAMPOS.map(c => c[0]).join(', ')}, CreatedByUserId)
+                    OUTPUT INSERTED.Id
+                    VALUES (@TicketId, ${CAMPOS.map(c => '@' + c[0]).join(', ')}, @CreatedByUserId)
+                `);
+            investigacionId = r.recordset[0].Id;
+        } else {
+            investigacionId = existente.recordset[0].Id;
+            await aplicarCampos(pool.request())
+                .input('Id', sql.Int, investigacionId)
+                .query(`
+                    UPDATE PQRS_Investigaciones
+                    SET ${CAMPOS.map(c => `${c[0]} = @${c[0]}`).join(', ')}, UpdatedAt = GETDATE()
+                    WHERE Id = @Id
+                `);
+        }
+
+        // Las acciones se reescriben completas, pero conservando el vinculo con el
+        // plan de accion ya generado para no duplicarlo en PQRS_PlanesAccion.
+        const previas = await cargarAcciones(pool, investigacionId);
+        const planPorId = new Map(previas.filter(a => a.PlanAccionId).map(a => [a.Id, a.PlanAccionId]));
+
+        await pool.request()
+            .input('Id', sql.Int, investigacionId)
+            .query(`DELETE FROM PQRS_InvestigacionAcciones WHERE InvestigacionId = @Id`);
+
+        for (const [i, a] of acciones.entries()) {
+            if (!a.Accion?.trim() && !a.Responsable?.trim() && !a.Fecha) continue;
+            await pool.request()
+                .input('InvestigacionId', sql.Int, investigacionId)
+                .input('Tipo', sql.NVarChar, a.Tipo === 'Correccion' ? 'Correccion' : 'Correctiva')
+                .input('Accion', sql.NVarChar, vacioANull(a.Accion))
+                .input('Responsable', sql.NVarChar, vacioANull(a.Responsable))
+                .input('Fecha', sql.Date, vacioANull(a.Fecha))
+                .input('PlanAccionId', sql.Int, planPorId.get(a.Id) || null)
+                .input('Orden', sql.Int, i)
+                .query(`INSERT INTO PQRS_InvestigacionAcciones
+                            (InvestigacionId, Tipo, Accion, Responsable, Fecha, PlanAccionId, Orden)
+                        VALUES (@InvestigacionId, @Tipo, @Accion, @Responsable, @Fecha, @PlanAccionId, @Orden)`);
+        }
+
+        res.json({ message: 'Investigacion guardada', investigacionId });
+    } catch (error) {
+        console.error('Error saving investigacion:', error);
+        res.status(500).json({ message: 'Error al guardar la investigacion' });
+    }
+};
+
+// POST /api/investigacion/ticket/:ticketId/finalizar
+// Cierra la investigacion y vuelca las acciones correctivas/preventivas a los
+// planes de accion del ticket.
+export const finalizarInvestigacion = async (req, res) => {
+    try {
+        const { ticketId } = req.params;
+        const pool = await connectDB();
+
+        const inv = await pool.request()
+            .input('TicketId', sql.Int, ticketId)
+            .query(`SELECT Id, CausaRaiz, Descripcion FROM PQRS_Investigaciones WHERE TicketId = @TicketId`);
+
+        if (inv.recordset.length === 0) {
+            return res.status(404).json({ message: 'Primero guarda la investigacion' });
+        }
+        const investigacion = inv.recordset[0];
+
+        if (!investigacion.Descripcion?.trim() || !investigacion.CausaRaiz?.trim()) {
+            return res.status(400).json({
+                message: 'La descripcion de la no conformidad y la causa raiz son obligatorias para finalizar'
+            });
+        }
+
+        const acciones = await cargarAcciones(pool, investigacion.Id);
+        const correctivas = acciones.filter(a => a.Tipo === 'Correctiva' && a.Accion?.trim());
+
+        if (correctivas.length === 0) {
+            return res.status(400).json({
+                message: 'Registra al menos una accion correctiva o preventiva para finalizar'
+            });
+        }
+        if (correctivas.some(a => !a.Responsable?.trim() || !a.Fecha)) {
+            return res.status(400).json({
+                message: 'Cada accion correctiva o preventiva necesita responsable y fecha'
+            });
+        }
+
+        let creados = 0;
+        for (const a of correctivas) {
+            if (a.PlanAccionId) continue;   // ya se genero en una finalizacion previa
+            const plan = await pool.request()
+                .input('TicketId', sql.Int, ticketId)
+                .input('Que', sql.NVarChar, a.Accion)
+                .input('Quien', sql.NVarChar, a.Responsable)
+                .input('FechaCompromiso', sql.Date, a.Fecha)
+                .input('Observaciones', sql.NVarChar, 'Generado desde la investigacion del reclamo (F-035)')
+                .input('CreatedByUserId', sql.Int, req.user.userId)
+                .query(`INSERT INTO PQRS_PlanesAccion
+                            (TicketId, Que, Quien, FechaCompromiso, Observaciones, CreatedByUserId)
+                        OUTPUT INSERTED.Id
+                        VALUES (@TicketId, @Que, @Quien, @FechaCompromiso, @Observaciones, @CreatedByUserId)`);
+
+            await pool.request()
+                .input('Id', sql.Int, a.Id)
+                .input('PlanAccionId', sql.Int, plan.recordset[0].Id)
+                .query(`UPDATE PQRS_InvestigacionAcciones SET PlanAccionId = @PlanAccionId WHERE Id = @Id`);
+            creados += 1;
+        }
+
+        await pool.request()
+            .input('Id', sql.Int, investigacion.Id)
+            .input('UserId', sql.Int, req.user.userId)
+            .query(`UPDATE PQRS_Investigaciones
+                    SET Estado = 'Finalizada', FinalizadaAt = GETDATE(),
+                        FinalizadaPorUserId = @UserId, UpdatedAt = GETDATE()
+                    WHERE Id = @Id`);
+
+        await pool.request()
+            .input('TicketId', sql.Int, ticketId)
+            .input('UserId', sql.Int, req.user.userId)
+            .input('Comment', sql.NVarChar,
+                `Investigacion del reclamo finalizada. Se generaron ${creados} plan(es) de accion.`)
+            .query(`INSERT INTO PQRS_History (TicketId, UserId, ActionType, Comment)
+                    VALUES (@TicketId, @UserId, 'Investigacion', @Comment)`);
+
+        res.json({ message: 'Investigacion finalizada', planesCreados: creados });
+    } catch (error) {
+        console.error('Error finalizing investigacion:', error);
+        res.status(500).json({ message: 'Error al finalizar la investigacion' });
+    }
+};
+
+// POST /api/investigacion/ticket/:ticketId/reabrir
+export const reabrirInvestigacion = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        await pool.request()
+            .input('TicketId', sql.Int, req.params.ticketId)
+            .query(`UPDATE PQRS_Investigaciones
+                    SET Estado = 'Borrador', UpdatedAt = GETDATE()
+                    WHERE TicketId = @TicketId`);
+        res.json({ message: 'Investigacion reabierta para edicion' });
+    } catch (error) {
+        console.error('Error reopening investigacion:', error);
+        res.status(500).json({ message: 'Error al reabrir la investigacion' });
+    }
+};
