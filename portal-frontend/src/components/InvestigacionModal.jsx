@@ -21,9 +21,12 @@ const soloFecha = (v) => (v ? String(v).slice(0, 10) : '');
 
 const filaVacia = (tipo) => ({ Id: null, Tipo: tipo, Accion: '', Responsable: '', Fecha: '' });
 
+const filaEficaciaVacia = () => ({ Id: null, Metodo: '', EvidenciaEsperada: '', FechaEvaluacion: '' });
+
 const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
     const [form, setForm] = useState(null);
     const [acciones, setAcciones] = useState([]);
+    const [eficacia, setEficacia] = useState([]);
     const [estado, setEstado] = useState('Borrador');
     const [meta, setMeta] = useState({});
     const [cargando, setCargando] = useState(true);
@@ -79,14 +82,22 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                         EficaciaFecha: soloFecha(d.EficaciaFecha),
                     });
                     setAcciones((d.acciones || []).map(a => ({ ...a, Fecha: soloFecha(a.Fecha) })));
+                    const evals = (d.eficacia || []).map(e => ({ ...e, FechaEvaluacion: soloFecha(e.FechaEvaluacion) }));
+                    setEficacia(evals.length ? evals : [filaEficaciaVacia()]);
                     setEstado(d.Estado || 'Borrador');
                     setMeta({ finalizadaPor: d.FinalizadaPorNombre, finalizadaAt: d.FinalizadaAt });
                 } else {
                     setForm(desdeTicket());
                     setAcciones([filaVacia('Correccion'), filaVacia('Correctiva')]);
+                    setEficacia([filaEficaciaVacia()]);
                 }
             })
-            .catch(() => { if (vivo) { setForm(desdeTicket()); setAcciones([filaVacia('Correccion'), filaVacia('Correctiva')]); } })
+            .catch(() => {
+                if (!vivo) return;
+                setForm(desdeTicket());
+                setAcciones([filaVacia('Correccion'), filaVacia('Correctiva')]);
+                setEficacia([filaEficaciaVacia()]);
+            })
             .finally(() => { if (vivo) setCargando(false); });
         return () => { vivo = false; };
     }, [ticket.Id, desdeTicket]);
@@ -97,6 +108,11 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
         setAcciones(prev => prev.map((a, i) => (i === idx ? { ...a, [campo]: valor } : a)));
 
     const agregar = (tipo) => setAcciones(prev => [...prev, filaVacia(tipo)]);
+
+    const setEval = (idx, campo, valor) =>
+        setEficacia(prev => prev.map((e, i) => (i === idx ? { ...e, [campo]: valor } : e)));
+    const agregarEval = () => setEficacia(prev => [...prev, filaEficaciaVacia()]);
+    const quitarEval = (idx) => setEficacia(prev => prev.filter((_, i) => i !== idx));
     const quitar = (idx) => setAcciones(prev => prev.filter((_, i) => i !== idx));
 
     const guardar = async ({ finalizar = false } = {}) => {
@@ -104,7 +120,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
         setGuardando(true);
         try {
             await axios.put(`${API}/investigacion/ticket/${ticket.Id}`,
-                { ...form, acciones }, { headers: authHdr() });
+                { ...form, acciones, eficacia }, { headers: authHdr() });
 
             if (finalizar) {
                 const r = await axios.post(`${API}/investigacion/ticket/${ticket.Id}/finalizar`,
@@ -191,10 +207,10 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
     );
 
     const Seccion = ({ titulo, nota, children }) => (
-        <div className="space-y-2">
-            <div>
-                <h4 className="text-xs font-bold text-white uppercase tracking-wide">{titulo}</h4>
-                {nota && <p className="text-[10px] text-textDim mt-0.5">{nota}</p>}
+        <div className="space-y-2.5">
+            <div className="border-l-[3px] border-primary bg-primary/10 rounded-r-lg pl-3 pr-3 py-2">
+                <h4 className="text-[11px] font-extrabold text-primary uppercase tracking-widest">{titulo}</h4>
+                {nota && <p className="text-[10px] text-textMuted mt-0.5 normal-case tracking-normal">{nota}</p>}
             </div>
             {children}
         </div>
@@ -315,21 +331,51 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                             <TablaAcciones filas={correctivas} tipo="Correctiva" />
                         </Seccion>
 
-                        <Seccion titulo="Evaluacion de la eficacia">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div className="sm:col-span-3">
-                                    <label className={labelCls}>Metodo</label>
-                                    <textarea rows={3} value={form.EficaciaMetodo} onChange={set('EficaciaMetodo')} disabled={bloqueado}
-                                        className={`${inputCls} resize-y`} />
-                                </div>
-                                <div className="sm:col-span-2">
-                                    <label className={labelCls}>Evidencia esperada</label>
-                                    <input type="text" value={form.EficaciaEvidencia} onChange={set('EficaciaEvidencia')} disabled={bloqueado} className={inputCls} />
-                                </div>
-                                <div>
-                                    <label className={labelCls}>Fecha de evaluacion</label>
-                                    <input type="date" value={form.EficaciaFecha} onChange={set('EficaciaFecha')} disabled={bloqueado} className={inputCls} />
-                                </div>
+                        <Seccion titulo="Evaluacion de la eficacia"
+                            nota="Se puede registrar mas de una evaluacion; cada una con su metodo, evidencia esperada y fecha">
+                            <div className="space-y-3">
+                                {eficacia.map((ev, i) => (
+                                    <div key={i} className="rounded-xl border border-white/5 bg-white/[0.02] p-3 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-[10px] font-bold text-textDim uppercase tracking-widest">
+                                                Evaluacion {i + 1}
+                                            </span>
+                                            {!bloqueado && eficacia.length > 1 && (
+                                                <button type="button" onClick={() => quitarEval(i)}
+                                                    className="p-1 text-textDim hover:text-red-400 rounded-lg transition-colors"
+                                                    title="Quitar evaluacion">
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            <div className="sm:col-span-3">
+                                                <label className={labelCls}>Metodo</label>
+                                                <textarea rows={3} value={ev.Metodo || ''}
+                                                    onChange={e => setEval(i, 'Metodo', e.target.value)}
+                                                    disabled={bloqueado} className={`${inputCls} resize-y`} />
+                                            </div>
+                                            <div className="sm:col-span-2">
+                                                <label className={labelCls}>Evidencia esperada</label>
+                                                <input type="text" value={ev.EvidenciaEsperada || ''}
+                                                    onChange={e => setEval(i, 'EvidenciaEsperada', e.target.value)}
+                                                    disabled={bloqueado} className={inputCls} />
+                                            </div>
+                                            <div>
+                                                <label className={labelCls}>Fecha de evaluacion</label>
+                                                <input type="date" value={ev.FechaEvaluacion || ''}
+                                                    onChange={e => setEval(i, 'FechaEvaluacion', e.target.value)}
+                                                    disabled={bloqueado} className={inputCls} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                                {!bloqueado && (
+                                    <button type="button" onClick={agregarEval}
+                                        className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 rounded-lg transition-colors">
+                                        <Plus className="w-3 h-3" /> Agregar evaluacion
+                                    </button>
+                                )}
                             </div>
                         </Seccion>
 
@@ -353,7 +399,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                     <div className="p-4 sm:p-5 border-t border-white/5 flex flex-wrap items-center justify-end gap-2">
                         <button
                             type="button"
-                            onClick={() => imprimirInvestigacion({ ticket, form, acciones })}
+                            onClick={() => imprimirInvestigacion({ ticket, form, acciones, eficacia })}
                             className="flex items-center gap-1.5 px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted hover:text-white rounded-xl text-xs font-semibold transition-colors"
                         >
                             <Printer className="w-3.5 h-3.5" /> Guardar en PDF

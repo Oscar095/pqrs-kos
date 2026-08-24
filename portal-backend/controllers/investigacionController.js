@@ -22,6 +22,30 @@ const cargarAcciones = async (pool, investigacionId) => {
     return r.recordset;
 };
 
+const cargarEficacia = async (pool, investigacion) => {
+    const r = await pool.request()
+        .input('Id', sql.Int, investigacion.Id)
+        .query(`SELECT Id, Metodo, EvidenciaEsperada, FechaEvaluacion, Orden
+                FROM PQRS_InvestigacionEficacia
+                WHERE InvestigacionId = @Id
+                ORDER BY Orden, Id`);
+
+    if (r.recordset.length > 0) return r.recordset;
+
+    // Investigaciones guardadas antes de admitir varias evaluaciones: se
+    // presentan como una sola fila para no perder lo ya diligenciado.
+    if (investigacion.EficaciaMetodo || investigacion.EficaciaEvidencia || investigacion.EficaciaFecha) {
+        return [{
+            Id: null,
+            Metodo: investigacion.EficaciaMetodo,
+            EvidenciaEsperada: investigacion.EficaciaEvidencia,
+            FechaEvaluacion: investigacion.EficaciaFecha,
+            Orden: 0,
+        }];
+    }
+    return [];
+};
+
 // GET /api/investigacion/ticket/:ticketId
 export const getInvestigacionByTicket = async (req, res) => {
     try {
@@ -38,6 +62,7 @@ export const getInvestigacionByTicket = async (req, res) => {
 
         const investigacion = inv.recordset[0];
         investigacion.acciones = await cargarAcciones(pool, investigacion.Id);
+        investigacion.eficacia = await cargarEficacia(pool, investigacion);
         res.json(investigacion);
     } catch (error) {
         console.error('Error fetching investigacion:', error);
@@ -49,7 +74,7 @@ export const getInvestigacionByTicket = async (req, res) => {
 export const saveInvestigacion = async (req, res) => {
     try {
         const { ticketId } = req.params;
-        const { acciones = [] } = req.body;
+        const { acciones = [], eficacia = [] } = req.body;
         const pool = await connectDB();
 
         const existente = await pool.request()
@@ -106,6 +131,23 @@ export const saveInvestigacion = async (req, res) => {
                 .query(`INSERT INTO PQRS_InvestigacionAcciones
                             (InvestigacionId, Tipo, Accion, Responsable, Fecha, PlanAccionId, Orden)
                         VALUES (@InvestigacionId, @Tipo, @Accion, @Responsable, @Fecha, @PlanAccionId, @Orden)`);
+        }
+
+        await pool.request()
+            .input('Id', sql.Int, investigacionId)
+            .query(`DELETE FROM PQRS_InvestigacionEficacia WHERE InvestigacionId = @Id`);
+
+        for (const [i, e] of eficacia.entries()) {
+            if (!e.Metodo?.trim() && !e.EvidenciaEsperada?.trim() && !e.FechaEvaluacion) continue;
+            await pool.request()
+                .input('InvestigacionId', sql.Int, investigacionId)
+                .input('Metodo', sql.NVarChar, vacioANull(e.Metodo))
+                .input('EvidenciaEsperada', sql.NVarChar, vacioANull(e.EvidenciaEsperada))
+                .input('FechaEvaluacion', sql.Date, vacioANull(e.FechaEvaluacion))
+                .input('Orden', sql.Int, i)
+                .query(`INSERT INTO PQRS_InvestigacionEficacia
+                            (InvestigacionId, Metodo, EvidenciaEsperada, FechaEvaluacion, Orden)
+                        VALUES (@InvestigacionId, @Metodo, @EvidenciaEsperada, @FechaEvaluacion, @Orden)`);
         }
 
         res.json({ message: 'Investigacion guardada', investigacionId });

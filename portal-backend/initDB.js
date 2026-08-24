@@ -551,6 +551,21 @@ export const initTables = async () => {
       );
     `);
 
+    // Evaluacion de la eficacia: el formato admite varias evaluaciones, no una
+    // sola. Las columnas Eficacia* de PQRS_Investigaciones quedan como legado
+    // de las investigaciones que se guardaron con una unica evaluacion.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_InvestigacionEficacia' AND xtype='U')
+      CREATE TABLE PQRS_InvestigacionEficacia (
+        Id                INT PRIMARY KEY IDENTITY(1,1),
+        InvestigacionId   INT NOT NULL FOREIGN KEY REFERENCES PQRS_Investigaciones(Id),
+        Metodo            NVARCHAR(MAX) NULL,
+        EvidenciaEsperada NVARCHAR(500) NULL,
+        FechaEvaluacion   DATE NULL,
+        Orden             INT DEFAULT 0
+      );
+    `);
+
     console.log('Database schema initialization complete.');
 };
 

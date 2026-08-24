@@ -27,7 +27,18 @@ const filasAcciones = (acciones, tipo) => {
         </tr>`).join('');
 };
 
-export const imprimirInvestigacion = ({ ticket, form, acciones = [] }) => {
+const filasEficacia = (eficacia) => {
+    const filas = eficacia.filter(e => (e.Metodo || '').trim() || (e.EvidenciaEsperada || '').trim() || e.FechaEvaluacion);
+    if (filas.length === 0) return '<tr><td colspan="3" class="vacio">Sin evaluaciones registradas</td></tr>';
+    return filas.map(e => `
+        <tr>
+            <td>${nl2br(e.Metodo)}</td>
+            <td>${esc(e.EvidenciaEsperada)}</td>
+            <td class="c">${fecha(e.FechaEvaluacion)}</td>
+        </tr>`).join('');
+};
+
+export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = [] }) => {
     const codigo = ticketCode(ticket);
     const html = `<!doctype html>
 <html lang="es">
@@ -118,11 +129,7 @@ export const imprimirInvestigacion = ({ ticket, form, acciones = [] }) => {
 <table style="margin-top:8px">
   <tr><td colspan="3" class="seccion">Evaluacion de la eficacia</td></tr>
   <tr><th class="et" style="width:60%">Metodo</th><th class="et">Evidencia esperada</th><th class="et">Fecha de evaluacion</th></tr>
-  <tr>
-    <td>${nl2br(form.EficaciaMetodo)}</td>
-    <td>${esc(form.EficaciaEvidencia)}</td>
-    <td class="c">${fecha(form.EficaciaFecha)}</td>
-  </tr>
+  ${filasEficacia(eficacia)}
 </table>
 
 <table style="margin-top:8px" class="firma">
