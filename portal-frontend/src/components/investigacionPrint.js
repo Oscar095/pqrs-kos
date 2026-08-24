@@ -38,7 +38,7 @@ const filasEficacia = (eficacia) => {
         </tr>`).join('');
 };
 
-export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = [] }) => {
+export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = [], firma = null }) => {
     const codigo = ticketCode(ticket);
     const html = `<!doctype html>
 <html lang="es">
@@ -136,7 +136,9 @@ export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = 
   <tr><td colspan="2" class="seccion" style="height:auto">Firma</td></tr>
   <tr>
     <td style="width:50%">Elaborado por: ${esc(form.ElaboradoPor)}<br>Cargo: ${esc(form.CargoElaborado)}</td>
-    <td>Firma:</td>
+    <td>Firma:${firma?.imagen
+        ? `<br><img src="${firma.imagen}" alt="Firma" style="max-height:60px;max-width:90%;object-fit:contain">`
+        : ''}</td>
   </tr>
 </table>
 

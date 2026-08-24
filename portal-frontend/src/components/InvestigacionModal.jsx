@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import {
-    X, Save, CheckCircle2, Printer, Plus, Trash2, Loader2, ClipboardList, Lock
+    X, Save, CheckCircle2, Printer, Plus, Trash2, Loader2, ClipboardList, Lock, PenTool
 } from 'lucide-react';
 import { ticketCode } from '../utils/ticketCode';
 import { imprimirInvestigacion } from './investigacionPrint';
@@ -103,6 +103,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
     const [cargando, setCargando] = useState(true);
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState('');
+    const [firma, setFirma] = useState(null);   // firma estampada en la investigacion
 
     const puedeEditar = user?.roleId === 1 || user?.modules?.includes('investigacion');
     const bloqueado = estado === 'Finalizada' || !puedeEditar;
@@ -156,6 +157,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                     const evals = (d.eficacia || []).map(e => ({ ...e, FechaEvaluacion: soloFecha(e.FechaEvaluacion) }));
                     setEficacia(evals.length ? evals : [filaEficaciaVacia()]);
                     setEstado(d.Estado || 'Borrador');
+                    setFirma(d.FirmaImagen ? { imagen: d.FirmaImagen, nombre: d.FirmaNombre, userId: d.FirmaUserId, at: d.FirmaAt } : null);
                     setMeta({ finalizadaPor: d.FinalizadaPorNombre, finalizadaAt: d.FinalizadaAt });
                 } else {
                     setForm(desdeTicket());
@@ -205,6 +207,36 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
             setError(e.response?.data?.message || 'No se pudo guardar la investigacion');
         } finally {
             setGuardando(false);
+        }
+    };
+
+    // El servidor toma la firma de la cuenta autenticada; aqui no se envia
+    // ninguna imagen, por lo que solo se puede estampar la firma propia.
+    const firmar = async () => {
+        setError('');
+        try {
+            await axios.put(`${API}/investigacion/ticket/${ticket.Id}`,
+                { ...form, acciones, eficacia }, { headers: authHdr() });
+            await axios.post(`${API}/investigacion/ticket/${ticket.Id}/firmar`, {}, { headers: authHdr() });
+            const res = await axios.get(`${API}/investigacion/ticket/${ticket.Id}`, { headers: authHdr() });
+            setFirma(res.data?.FirmaImagen
+                ? { imagen: res.data.FirmaImagen, nombre: res.data.FirmaNombre, userId: res.data.FirmaUserId, at: res.data.FirmaAt }
+                : null);
+            onSaved?.();
+        } catch (e) {
+            setError(e.response?.data?.message || 'No se pudo firmar la investigacion');
+        }
+    };
+
+    const quitarFirma = async () => {
+        if (!window.confirm('Se retirara la firma del documento. \u00bfContinuar?')) return;
+        setError('');
+        try {
+            await axios.delete(`${API}/investigacion/ticket/${ticket.Id}/firmar`, { headers: authHdr() });
+            setFirma(null);
+            onSaved?.();
+        } catch (e) {
+            setError(e.response?.data?.message || 'No se pudo retirar la firma');
         }
     };
 
@@ -396,6 +428,45 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                                     <input type="text" value={form.CargoElaborado} onChange={set('CargoElaborado')} disabled={bloqueado} className={inputCls} />
                                 </div>
                             </div>
+
+                            <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+                                <label className={labelCls}>Firma digital</label>
+                                {firma ? (
+                                    <div className="space-y-2">
+                                        {/* Fondo blanco fijo: el trazo es oscuro sobre transparencia */}
+                                        <div className="rounded-lg bg-white p-3 flex items-center justify-center">
+                                            <img src={firma.imagen} alt="Firma" className="max-h-24 max-w-full object-contain" />
+                                        </div>
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="text-[11px] text-textDim">
+                                                Firmado por {firma.nombre || 'usuario'}
+                                                {firma.at ? ` el ${new Date(firma.at).toLocaleDateString()}` : ''}
+                                            </p>
+                                            {(firma.userId === user?.id || user?.roleId === 1) && (
+                                                <button type="button" onClick={quitarFirma}
+                                                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-textDim hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors">
+                                                    <Trash2 className="w-3 h-3" /> Retirar firma
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        {!puedeEditar ? (
+                                            <p className="text-[11px] text-textDim italic">Sin firmar</p>
+                                        ) : (
+                                        <button type="button" onClick={firmar}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-xl text-xs font-bold transition-colors">
+                                            <PenTool className="w-3.5 h-3.5" /> Incluir mi firma
+                                        </button>
+                                        )}
+                                        <p className="text-[10px] text-textDim flex-1 min-w-[180px]">
+                                            Se estampa la firma de tu cuenta, cargada en Configuracion &gt; Firmas.
+                                            Nadie puede firmar por otra persona.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
                         </Seccion>
                     </div>
                 )}
@@ -405,7 +476,7 @@ const InvestigacionModal = ({ ticket, user, onClose, onSaved }) => {
                     <div className="p-4 sm:p-5 border-t border-white/5 flex flex-wrap items-center justify-end gap-2">
                         <button
                             type="button"
-                            onClick={() => imprimirInvestigacion({ ticket, form, acciones, eficacia })}
+                            onClick={() => imprimirInvestigacion({ ticket, form, acciones, eficacia, firma })}
                             className="flex items-center gap-1.5 px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted hover:text-white rounded-xl text-xs font-semibold transition-colors"
                         >
                             <Printer className="w-3.5 h-3.5" /> Guardar en PDF

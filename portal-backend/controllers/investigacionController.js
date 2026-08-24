@@ -254,3 +254,72 @@ export const reabrirInvestigacion = async (req, res) => {
         res.status(500).json({ message: 'Error al reabrir la investigacion' });
     }
 };
+
+// POST /api/investigacion/ticket/:ticketId/firmar
+// Estampa la firma del usuario autenticado. A proposito NO recibe ninguna
+// imagen: la toma de PQRS_Firmas para su propio userId, asi que nadie puede
+// estampar la firma de otra persona ni inyectar una imagen arbitraria.
+export const firmarInvestigacion = async (req, res) => {
+    try {
+        const pool = await connectDB();
+
+        const firma = await pool.request()
+            .input('UserId', sql.Int, req.user.userId)
+            .query(`SELECT ImagenData FROM PQRS_Firmas WHERE UserId = @UserId`);
+
+        if (firma.recordset.length === 0) {
+            return res.status(400).json({
+                message: 'Primero carga tu firma en Configuracion > Firmas'
+            });
+        }
+
+        const r = await pool.request()
+            .input('TicketId', sql.Int, req.params.ticketId)
+            .input('ImagenData', sql.NVarChar(sql.MAX), firma.recordset[0].ImagenData)
+            .input('UserId', sql.Int, req.user.userId)
+            .input('Nombre', sql.NVarChar, req.user.name || null)
+            .query(`UPDATE PQRS_Investigaciones
+                    SET FirmaImagen = @ImagenData, FirmaUserId = @UserId,
+                        FirmaNombre = @Nombre, FirmaAt = GETDATE(), UpdatedAt = GETDATE()
+                    WHERE TicketId = @TicketId`);
+
+        if (r.rowsAffected[0] === 0) {
+            return res.status(404).json({ message: 'Primero guarda la investigacion' });
+        }
+        res.json({ message: 'Investigacion firmada' });
+    } catch (error) {
+        console.error('Error signing investigacion:', error);
+        res.status(500).json({ message: 'Error al firmar la investigacion' });
+    }
+};
+
+// DELETE /api/investigacion/ticket/:ticketId/firmar
+// Solo quien firmo (o un Admin) puede retirar la firma.
+export const quitarFirmaInvestigacion = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const actual = await pool.request()
+            .input('TicketId', sql.Int, req.params.ticketId)
+            .query(`SELECT FirmaUserId FROM PQRS_Investigaciones WHERE TicketId = @TicketId`);
+
+        if (actual.recordset.length === 0) {
+            return res.status(404).json({ message: 'Investigacion no encontrada' });
+        }
+        const firmanteId = actual.recordset[0].FirmaUserId;
+        if (firmanteId && firmanteId !== req.user.userId && req.user.roleId !== 1) {
+            return res.status(403).json({ message: 'Solo quien firmo puede retirar su firma' });
+        }
+
+        await pool.request()
+            .input('TicketId', sql.Int, req.params.ticketId)
+            .query(`UPDATE PQRS_Investigaciones
+                    SET FirmaImagen = NULL, FirmaUserId = NULL, FirmaNombre = NULL,
+                        FirmaAt = NULL, UpdatedAt = GETDATE()
+                    WHERE TicketId = @TicketId`);
+
+        res.json({ message: 'Firma retirada' });
+    } catch (error) {
+        console.error('Error removing firma:', error);
+        res.status(500).json({ message: 'Error al retirar la firma' });
+    }
+};

@@ -587,6 +587,27 @@ export const initTables = async () => {
         CREATE UNIQUE INDEX UX_Firmas_UserId ON PQRS_Firmas (UserId);
     `);
 
+    // Firma estampada en la investigacion. Se guarda una copia de la imagen para
+    // que el documento quede firmado como un papel: quien lo imprima despues ve
+    // la firma de quien la elaboro. Solo el dueno puede estamparla (ver
+    // firmarInvestigacion, que no acepta imagenes del cliente).
+    await pool.request().query(`
+      IF COL_LENGTH('PQRS_Investigaciones', 'FirmaImagen') IS NULL
+        ALTER TABLE PQRS_Investigaciones ADD FirmaImagen NVARCHAR(MAX) NULL;
+    `);
+    await pool.request().query(`
+      IF COL_LENGTH('PQRS_Investigaciones', 'FirmaUserId') IS NULL
+        ALTER TABLE PQRS_Investigaciones ADD FirmaUserId INT NULL;
+    `);
+    await pool.request().query(`
+      IF COL_LENGTH('PQRS_Investigaciones', 'FirmaNombre') IS NULL
+        ALTER TABLE PQRS_Investigaciones ADD FirmaNombre NVARCHAR(200) NULL;
+    `);
+    await pool.request().query(`
+      IF COL_LENGTH('PQRS_Investigaciones', 'FirmaAt') IS NULL
+        ALTER TABLE PQRS_Investigaciones ADD FirmaAt DATETIME NULL;
+    `);
+
     console.log('Database schema initialization complete.');
 };
 
