@@ -290,7 +290,7 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                         carta: { ...carta, Fecha: carta.Fecha ? String(carta.Fecha).slice(0, 10) : '' },
                         firma, logo,
                     }),
-                    ESTILOS_CARTA, { margen: 18 });
+                    ESTILOS_CARTA, { margen: 0 });   // el aire lo pone la propia carta
                 archivos.push(new File([pdfCarta], `${ticketCode(ticket)} Carta de respuesta.pdf`, { type: 'application/pdf' }));
             }
 

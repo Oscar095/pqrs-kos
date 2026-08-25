@@ -30,11 +30,12 @@ const parrafos = (texto) => String(texto || '')
 
 export const construirCartaHTML = ({ ticket, carta, firma = null, logo }) => `
 <div class="carta">
+  <div class="banda"></div>
   <div class="membrete"><img src="${logo}" alt="Kos Colombia"></div>
 
-  <p class="lugar">${esc(carta.Ciudad || 'Yumbo')}, ${esc(fechaLarga(carta.Fecha))}</p>
+  <p class="lugar"><strong>${esc(carta.Ciudad || 'Yumbo')}, ${esc(fechaLarga(carta.Fecha))}</strong></p>
 
-  <p class="dest">Señores:<br><strong>${esc(carta.Destinatario || '')}</strong></p>
+  <p class="dest"><strong>Señores:</strong><br>${esc(carta.Destinatario || '')}</p>
 
   <p class="asunto"><strong>Asunto:</strong> ${esc(carta.Asunto || '')}</p>
 
@@ -52,20 +53,27 @@ export const construirCartaHTML = ({ ticket, carta, firma = null, logo }) => `
 </div>`;
 
 export const ESTILOS_CARTA = `
-  @page { size: letter; margin: 18mm 22mm; }
+  /* La pagina no lleva margen propio: el aire lo pone .carta con su relleno.
+     Asi la banda del membrete llega de borde a borde, y el resultado es el
+     mismo en la ventana de impresion y en el PDF generado. */
+  @page { size: letter; margin: 0; }
   * { box-sizing: border-box; }
   body { margin: 0; }
   .carta {
     font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     font-size: 11pt; line-height: 1.6; color: #16232e;
+    padding: 0 22mm 18mm;
   }
-  .carta .membrete { margin-bottom: 26px; }
-  /* El logo del portal es blanco: se invierte a azul oscuro para el papel */
-  .carta .membrete img {
-    height: 46px; width: auto;
-    filter: brightness(0) saturate(100%) invert(38%) sepia(84%)
-            saturate(2000%) hue-rotate(175deg) brightness(95%) contrast(101%);
+  /* Banda superior del membrete, con el corte diagonal a la izquierda */
+  .carta .banda {
+    height: 32px;
+    margin: 0 -22mm;
+    background: linear-gradient(100deg,
+      #4FC1EA 0, #4FC1EA 30%,
+      #8FC0DF 30.1%, #8FC0DF 100%);
   }
+  .carta .membrete { text-align: right; padding-top: 10px; margin-bottom: 22px; }
+  .carta .membrete img { height: 74px; width: auto; }
   .carta p { margin: 0 0 14px; }
   .carta .lugar { margin-bottom: 24px; }
   .carta .dest { margin-bottom: 18px; }
@@ -83,7 +91,7 @@ export const ESTILOS_CARTA = `
 `;
 
 export const imprimirCarta = ({ ticket, carta, firma = null }) => {
-    const logo = `${window.location.origin}/logo-kos.png`;
+    const logo = `${window.location.origin}/logo-kos-color.png`;
     const html = `<!doctype html>
 <html lang="es">
 <head>
