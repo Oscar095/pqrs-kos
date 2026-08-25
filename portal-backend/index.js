@@ -31,6 +31,7 @@ import planesAccionRoutes from './routes/planesAccionRoutes.js';
 import baseCapaRoutes from './routes/baseCapaRoutes.js';
 import investigacionRoutes from './routes/investigacionRoutes.js';
 import firmaRoutes from './routes/firmaRoutes.js';
+import cartaRespuestaRoutes from './routes/cartaRespuestaRoutes.js';
 
 // Health check + deployment diagnostics
 app.get('/api/health', (req, res) => {
@@ -62,6 +63,7 @@ app.use('/api/planes-accion', planesAccionRoutes);
 app.use('/api/base-capa', baseCapaRoutes);
 app.use('/api/investigacion', investigacionRoutes);
 app.use('/api/firma', firmaRoutes);
+app.use('/api/carta-respuesta', cartaRespuestaRoutes);
 
 // Serve React frontend static files
 const publicDir = join(__dirname, 'public');

@@ -621,6 +621,32 @@ export const initTables = async () => {
       );
     `);
 
+    // Carta de respuesta al cliente (formato del Word "RESPUESTA RECLAMO").
+    // Una por ticket.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_CartasRespuesta' AND xtype='U')
+      CREATE TABLE PQRS_CartasRespuesta (
+        Id              INT PRIMARY KEY IDENTITY(1,1),
+        TicketId        INT NOT NULL FOREIGN KEY REFERENCES PQRS_Tickets(Id),
+        Ciudad          NVARCHAR(120) NULL,
+        Fecha           DATE NULL,
+        Destinatario    NVARCHAR(300) NULL,
+        Asunto          NVARCHAR(500) NULL,
+        Cuerpo          NVARCHAR(MAX) NULL,
+        Despedida       NVARCHAR(120) NULL,
+        FirmanteNombre  NVARCHAR(200) NULL,
+        FirmanteCargo   NVARCHAR(200) NULL,
+        CreatedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        CreatedAt       DATETIME DEFAULT GETDATE(),
+        UpdatedAt       DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='UX_CartasRespuesta_TicketId')
+        CREATE UNIQUE INDEX UX_CartasRespuesta_TicketId ON PQRS_CartasRespuesta (TicketId);
+    `);
+
     console.log('Database schema initialization complete.');
 };
 

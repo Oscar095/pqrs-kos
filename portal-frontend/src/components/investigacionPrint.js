@@ -64,17 +64,7 @@ const filasEficacia = (eficacia) => eficacia
             <td class="c nowrap">${fecha(e.FechaEvaluacion)}</td>
         </tr>`);
 
-export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = [], firma = null, fotos = [] }) => {
-    const codigo = ticketCode(ticket);
-    // Ruta absoluta: la ventana se abre en blanco y una ruta relativa no resolveria
-    const logo = `${window.location.origin}/logo-kos.png`;
-
-    const html = `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<title>${esc(codigo)} - Investigacion del reclamo</title>
-<style>
+export const ESTILOS_INVESTIGACION = `
   @page { size: letter; margin: 14mm 13mm; }
 
   :root {
@@ -176,10 +166,13 @@ export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = 
   .firma .cargo { font-size: 8pt; color: var(--suave); }
 
   /* ── Evidencia fotografica ───────────────────────────────────── */
-  .galeria { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .galeria { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
   .foto { break-inside: avoid; page-break-inside: avoid; }
+  /* 'contain' en vez de 'cover': la evidencia se muestra completa, sin recortar.
+     El alto es casi el doble del anterior para que se aprecie el detalle. */
   .foto img {
-    width: 100%; height: 150px; object-fit: cover;
+    width: 100%; height: 280px; object-fit: contain;
+    background: var(--fondo);
     border-radius: 8px; border: 1px solid var(--linea); display: block;
   }
   .foto span {
@@ -193,22 +186,13 @@ export const imprimirInvestigacion = ({ ticket, form, acciones = [], eficacia = 
     display: flex; justify-content: space-between;
     font-size: 6.8pt; color: var(--suave);
   }
+`;
 
-  /* ── Barra de la ventana, no se imprime ──────────────────────── */
-  .noprint { text-align: center; margin-bottom: 14px; }
-  .noprint button {
-    font: 600 10pt 'Segoe UI', Arial, sans-serif; color: #fff; cursor: pointer;
-    background: #009FE3; border: none; border-radius: 8px; padding: 9px 22px;
-  }
-  @media print { .noprint { display: none; } }
-</style>
-</head>
-<body>
-
-<div class="noprint">
-  <button onclick="window.print()">Imprimir / Guardar como PDF</button>
-</div>
-
+// El HTML del documento, sin la ventana: lo comparten la vista de impresion y
+// el generador de PDF.
+export const construirInvestigacionHTML = ({ ticket, form, acciones = [], eficacia = [], firma = null, fotos = [], logo }) => {
+    const codigo = ticketCode(ticket);
+    return `
 <header>
   <img src="${logo}" alt="Kos Colombia">
   <div class="sep"></div>
@@ -286,7 +270,36 @@ ${fotos.length > 0 ? `
 <footer>
   <span>Proceso SIG &middot; Formato F-035 &middot; Version 05</span>
   <span>Portal PQRS &middot; ${new Date().toLocaleString('es-CO')}</span>
-</footer>
+</footer>`;
+};
+
+export const imprimirInvestigacion = (datos) => {
+    const logo = `${window.location.origin}/logo-kos.png`;
+    const codigo = ticketCode(datos.ticket);
+
+    const html = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>${esc(codigo)} - Investigacion del reclamo</title>
+<style>
+${ESTILOS_INVESTIGACION}
+  /* ── Barra de la ventana, no se imprime ──────────────────────── */
+  .noprint { text-align: center; margin-bottom: 14px; }
+  .noprint button {
+    font: 600 10pt 'Segoe UI', Arial, sans-serif; color: #fff; cursor: pointer;
+    background: #009FE3; border: none; border-radius: 8px; padding: 9px 22px;
+  }
+  @media print { .noprint { display: none; } }
+</style>
+</head>
+<body>
+
+<div class="noprint">
+  <button onclick="window.print()">Imprimir / Guardar como PDF</button>
+</div>
+
+${construirInvestigacionHTML({ ...datos, logo })}
 
 </body>
 </html>`;

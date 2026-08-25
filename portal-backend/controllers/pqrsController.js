@@ -395,6 +395,34 @@ export const addComment = async (req, res) => {
     }
 };
 
+// GET /api/pqrs/attachments/:id/raw
+// Sirve el archivo desde el propio portal en vez de una URL de Azure. Se usa al
+// generar el PDF en el navegador: si la imagen viniera de otro dominio, el
+// lienzo quedaria contaminado y html2canvas no podria dibujarla.
+export const getAttachmentRaw = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const r = await pool.request()
+            .input('Id', sql.INT, req.params.id)
+            .query(`SELECT StoredName, MimeType, FileName FROM PQRS_Attachments WHERE Id = @Id`);
+
+        if (r.recordset.length === 0) {
+            return res.status(404).json({ message: 'Adjunto no encontrado' });
+        }
+        const { StoredName, MimeType } = r.recordset[0];
+
+        const blob = getBlobContainerClient().getBlockBlobClient(StoredName);
+        const descarga = await blob.download();
+
+        res.setHeader('Content-Type', MimeType || 'application/octet-stream');
+        res.setHeader('Cache-Control', 'private, max-age=300');
+        descarga.readableStreamBody.pipe(res);
+    } catch (error) {
+        console.error('Error streaming attachment:', error);
+        res.status(500).json({ message: 'Error al leer el adjunto' });
+    }
+};
+
 export const getAttachmentUrls = async (req, res) => {
     try {
         const { ids } = req.body;

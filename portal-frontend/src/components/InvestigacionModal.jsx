@@ -1,10 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import {
-    X, Save, CheckCircle2, Printer, Plus, Trash2, Loader2, ClipboardList, Lock, PenTool, Camera, Check
+    X, Save, CheckCircle2, Printer, Plus, Trash2, Loader2, ClipboardList, Lock, PenTool, Camera, Check, Mail
 } from 'lucide-react';
 import { ticketCode } from '../utils/ticketCode';
-import { imprimirInvestigacion } from './investigacionPrint';
+import { imprimirInvestigacion, construirInvestigacionHTML, ESTILOS_INVESTIGACION } from './investigacionPrint';
+import { construirCartaHTML, ESTILOS_CARTA } from './cartaPrint';
+import { htmlAPdfBlob, adjuntoADataUri } from './pdf';
+import CartaRespuestaModal from './CartaRespuestaModal';
 
 const API = '/api';
 const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -109,6 +112,8 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
     const [evidencias, setEvidencias] = useState([]);   // AttachmentId elegidos
     const [subiendoFoto, setSubiendoFoto] = useState(false);
     const fotoRef = useRef(null);
+    const [showCarta, setShowCarta] = useState(false);
+    const [carta, setCarta] = useState(null);
 
     const puedeEditar = user?.roleId === 1 || user?.modules?.includes('investigacion');
     const bloqueado = estado === 'Finalizada' || !puedeEditar;
@@ -178,6 +183,10 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                 setEficacia([filaEficaciaVacia()]);
             })
             .finally(() => { if (vivo) setCargando(false); });
+
+        axios.get(`${API}/carta-respuesta/ticket/${ticket.Id}`, { headers: authHdr() })
+            .then(res => { if (vivo) setCarta(res.data || null); })
+            .catch(() => { if (vivo) setCarta(null); });
         return () => { vivo = false; };
     }, [ticket.Id, desdeTicket]);
 
@@ -205,7 +214,10 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                 const r = await axios.post(`${API}/investigacion/ticket/${ticket.Id}/finalizar`,
                     {}, { headers: authHdr() });
                 setEstado('Finalizada');
-                alert(`Investigacion finalizada. Se crearon ${r.data.planesCreados} plan(es) de accion.`);
+
+                const subidos = await adjuntarDocumentos();
+                alert(`Investigacion finalizada. Se crearon ${r.data.planesCreados} plan(es) de accion.`
+                    + (subidos ? `\n${subidos}` : ''));
             }
             onSaved?.();
             if (finalizar) onClose();
@@ -243,6 +255,58 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
             onSaved?.();
         } catch (e) {
             setError(e.response?.data?.message || 'No se pudo retirar la firma');
+        }
+    };
+
+    // Al finalizar se generan los PDF en el navegador y se suben como comentario
+    // del ticket. Se hace aqui y no en el servidor porque el documento se arma
+    // con el mismo HTML que ves en pantalla.
+    const adjuntarDocumentos = async () => {
+        try {
+            const logo = `${window.location.origin}/logo-kos.png`;
+
+            // Las fotos se incrustan como datos: si vinieran de Azure, el lienzo
+            // quedaria contaminado y saldrian en blanco.
+            const fotos = [];
+            for (const id of evidencias) {
+                const att = imagenes.find(a => a.Id === id);
+                if (!att) continue;
+                try {
+                    fotos.push({ att, url: await adjuntoADataUri(id) });
+                } catch { /* una foto ilegible no debe frenar el cierre */ }
+            }
+
+            const archivos = [];
+
+            const pdfInv = await htmlAPdfBlob(
+                construirInvestigacionHTML({ ticket, form, acciones, eficacia, firma, fotos, logo }),
+                ESTILOS_INVESTIGACION, { margen: 12 });
+            archivos.push(new File([pdfInv], `${ticketCode(ticket)} Investigacion.pdf`, { type: 'application/pdf' }));
+
+            if (carta?.Asunto || carta?.Cuerpo) {
+                const pdfCarta = await htmlAPdfBlob(
+                    construirCartaHTML({
+                        ticket,
+                        carta: { ...carta, Fecha: carta.Fecha ? String(carta.Fecha).slice(0, 10) : '' },
+                        firma, logo,
+                    }),
+                    ESTILOS_CARTA, { margen: 18 });
+                archivos.push(new File([pdfCarta], `${ticketCode(ticket)} Carta de respuesta.pdf`, { type: 'application/pdf' }));
+            }
+
+            const fd = new FormData();
+            fd.append('Comment', archivos.length > 1
+                ? 'Investigacion finalizada. Se adjuntan el formato F-035 y la carta de respuesta al cliente.'
+                : 'Investigacion finalizada. Se adjunta el formato F-035.');
+            archivos.forEach(f => fd.append('attachments', f));
+            await axios.post(`${API}/pqrs/${ticket.Id}/comment`, fd, { headers: authHdr() });
+
+            return archivos.length > 1
+                ? 'Se adjuntaron la investigacion y la carta de respuesta.'
+                : 'Se adjunto la investigacion. La carta de respuesta aun no esta diligenciada.';
+        } catch (e) {
+            console.error('No se pudieron adjuntar los PDF:', e);
+            return 'La investigacion quedo cerrada, pero no se pudieron adjuntar los PDF. Usa "Guardar en PDF" y subelos manualmente.';
         }
     };
 
@@ -585,6 +649,18 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                             <Printer className="w-3.5 h-3.5" /> Guardar en PDF
                         </button>
 
+                        <button
+                            type="button"
+                            onClick={() => setShowCarta(true)}
+                            className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+                                carta?.Asunto || carta?.Cuerpo
+                                    ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'
+                                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-textMuted hover:text-white'
+                            }`}
+                        >
+                            <Mail className="w-3.5 h-3.5" /> Carta respuesta
+                        </button>
+
                         {estado === 'Finalizada' && puedeEditar && (
                             <button type="button" onClick={reabrir}
                                 className="px-3 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted hover:text-white rounded-xl text-xs font-semibold transition-colors">
@@ -608,6 +684,16 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                     </div>
                 )}
             </div>
+
+            {showCarta && (
+                <CartaRespuestaModal
+                    ticket={ticket}
+                    user={user}
+                    firma={firma}
+                    onClose={() => setShowCarta(false)}
+                    onSaved={(c) => setCarta(c)}
+                />
+            )}
         </div>
     );
 };
