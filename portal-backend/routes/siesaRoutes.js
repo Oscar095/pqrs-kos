@@ -3,8 +3,13 @@ import { verifyToken } from '../middleware/auth.js';
 import { CacheStore } from '../utils/cache.js';
 
 const router = express.Router();
-const SIESA_BASE = 'https://apisiesa.azurewebsites.net/facturas-pqrs';
-const OPS_BASE = 'https://apisiesa.azurewebsites.net';
+// Configurable para poder apuntar a la API en local mientras se prueba.
+const OPS_BASE = process.env.SIESA_API_URL || 'https://apisiesa.azurewebsites.net';
+const SIESA_BASE = `${OPS_BASE}/facturas-pqrs`;
+
+// La consulta de facturas pesa ~15 MB en frio y tarda unos 10 s en SIESA, asi
+// que el proxy espera lo suficiente en vez de cortar a mitad de camino.
+const SIESA_TIMEOUT = 60_000;
 
 // Cache instances
 const razonesCache  = new CacheStore(10 * 60 * 1000); // 10 min
@@ -17,20 +22,80 @@ const MAX_RECENT_OPS = 20;
 
 router.use(verifyToken);
 
+// Trae el detalle real del error de SIESA en vez de un "algo fallo": si la
+// consulta de SIESA se rompe, el mensaje tiene que llegar hasta el formulario.
+async function pedirSiesa(url) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(SIESA_TIMEOUT) });
+
+    if (!response.ok) {
+        let detalle = '';
+        try {
+            const cuerpo = await response.json();
+            detalle = typeof cuerpo?.detail === 'string' ? cuerpo.detail : '';
+        } catch {
+            // La respuesta de error no era JSON; nos quedamos con el codigo.
+        }
+        const error = new Error(detalle || `SIESA respondio ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+
+    return response.json();
+}
+
+const texto = (valor) => (typeof valor === 'string' ? valor.trim() : valor);
+
+// La consulta trae una fila por linea de la factura, asi que una misma factura
+// se repite tantas veces como referencias tenga (un cliente grande: 5.442 filas
+// para 1.281 facturas). Al desplegable solo le sirve la factura, y mandar todas
+// las lineas al navegador son ~1 MB de opciones repetidas.
+function facturasUnicas(filas) {
+    const porDocumento = new Map();
+
+    for (const fila of filas) {
+        const numero = fila?.['No Documento'];
+        if (numero === undefined || numero === null || numero === '') continue;
+
+        const clave = String(numero);
+        const existente = porDocumento.get(clave);
+        if (existente) {
+            existente.Lineas += 1;
+            continue;
+        }
+
+        porDocumento.set(clave, {
+            'No Documento': numero,
+            'Documento': texto(fila['Documento']) || '',
+            'Fecha': fila['Fecha'] || '',
+            'Cliente': texto(fila['Cliente']) || '',
+            'Lineas': 1,
+        });
+    }
+
+    return [...porDocumento.values()]
+        .sort((a, b) => String(b.Fecha).localeCompare(String(a.Fecha)));
+}
+
 // Proxy: razones sociales (cached 10 min)
 router.get('/razones-sociales', async (req, res) => {
     try {
         const cached = razonesCache.get('razones-sociales');
         if (cached) return res.json(cached);
 
-        const response = await fetch(`${SIESA_BASE}/razones-sociales`);
-        if (!response.ok) throw new Error(`SIESA API error: ${response.status}`);
-        const data = await response.json();
-        razonesCache.set('razones-sociales', data);
-        res.json(data);
+        const data = await pedirSiesa(`${SIESA_BASE}/razones-sociales`);
+        const razones = Array.isArray(data) ? data : [];
+
+        // Una lista vacia casi siempre es un problema del origen, no un cliente
+        // sin facturas: no la dejamos cacheada 10 minutos.
+        if (razones.length) razonesCache.set('razones-sociales', razones);
+
+        res.json(razones);
     } catch (error) {
-        console.error('Error fetching razones sociales:', error);
-        res.status(502).json({ message: 'Error al consultar razones sociales desde SIESA' });
+        console.error('Error fetching razones sociales:', error.message);
+        res.status(502).json({
+            message: 'Error al consultar razones sociales desde SIESA',
+            detail: error.message,
+        });
     }
 });
 
@@ -47,14 +112,20 @@ router.get('/facturas', async (req, res) => {
         if (cached) return res.json(cached);
 
         const url = `${SIESA_BASE}?razon_social=${encodeURIComponent(razon_social)}`;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`SIESA API error: ${response.status}`);
-        const data = await response.json();
-        facturasCache.set(cacheKey, data);
-        res.json(data);
+        const data = await pedirSiesa(url);
+
+        const filas = Array.isArray(data?.Datos) ? data.Datos : (Array.isArray(data) ? data : []);
+        const resultado = { Datos: facturasUnicas(filas), total: 0 };
+        resultado.total = resultado.Datos.length;
+
+        facturasCache.set(cacheKey, resultado);
+        res.json(resultado);
     } catch (error) {
-        console.error('Error fetching facturas:', error);
-        res.status(502).json({ message: 'Error al consultar facturas desde SIESA' });
+        console.error('Error fetching facturas:', error.message);
+        res.status(502).json({
+            message: 'Error al consultar facturas desde SIESA',
+            detail: error.message,
+        });
     }
 });
 
@@ -73,10 +144,7 @@ router.get('/ops', async (req, res) => {
         const cached = opsCache.get(cacheKey);
         if (cached) return res.json(cached);
 
-        const url = `${OPS_BASE}/ops?op=${encodeURIComponent(op)}`;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`OPS API error: ${response.status}`);
-        const data = await response.json();
+        const data = await pedirSiesa(`${OPS_BASE}/ops?op=${encodeURIComponent(op)}`);
         opsCache.set(cacheKey, data);
 
         // Guardar en store de OPs recientes
@@ -89,8 +157,11 @@ router.get('/ops', async (req, res) => {
 
         res.json(data);
     } catch (error) {
-        console.error('Error fetching OPS:', error);
-        res.status(502).json({ message: 'Error al consultar OPS' });
+        console.error('Error fetching OPS:', error.message);
+        res.status(502).json({
+            message: 'Error al consultar OPS',
+            detail: error.message,
+        });
     }
 });
 

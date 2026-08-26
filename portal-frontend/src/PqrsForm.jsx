@@ -5,6 +5,23 @@ import SearchableSelect from './components/SearchableSelect';
 
 const API = '/api';
 
+// SIESA entrega la fecha ISO completa ("2026-08-25T14:44:41.253"); en el
+// desplegable de facturas la hora solo estorba.
+const fechaCorta = (valor) => {
+    if (!valor) return '';
+    const fecha = new Date(valor);
+    return isNaN(fecha)
+        ? String(valor).slice(0, 10)
+        : fecha.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
+// El texto corto es para el usuario; el detalle tecnico que devuelve SIESA
+// queda en el tooltip, que es donde sirve para diagnosticar.
+const mensajeError = (err, porDefecto) => ({
+    texto: err?.response?.data?.message || porDefecto,
+    detalle: err?.response?.data?.detail || '',
+});
+
 const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [tipo, setTipo] = useState(tipoDefault);
     const [prioridad, setPrioridad] = useState('Media');
@@ -23,6 +40,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [numeroFactura, setNumeroFactura] = useState('');
     const [loadingRazones, setLoadingRazones] = useState(false);
     const [loadingFacturas, setLoadingFacturas] = useState(false);
+    const [errorRazones, setErrorRazones] = useState(null);
+    const [errorFacturas, setErrorFacturas] = useState(null);
     const [valorReclamo, setValorReclamo] = useState('');
     const [documentoTrazabilidad, setDocumentoTrazabilidad] = useState('');
 
@@ -59,6 +78,15 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         [referencias]
     );
 
+    // findIndex devuelve -1 cuando no hay factura elegida, y con value="-1" el
+    // <select> se queda sin ninguna opcion que coincida y no muestra el texto
+    // guia. Sin factura el valor tiene que ser la cadena vacia.
+    const facturaIdx = useMemo(() => {
+        if (numeroFactura === '') return '';
+        const idx = facturas.findIndex(f => String(f['No Documento'] ?? '') === String(numeroFactura));
+        return idx >= 0 ? idx : '';
+    }, [facturas, numeroFactura]);
+
     // Load tipos de solicitud y referencias (ítems)
     useEffect(() => {
         axios.get(`${API}/configuracion/tipos`, { headers: authHeaders })
@@ -73,15 +101,20 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     useEffect(() => {
         if (tipo === 'Externa') {
             setLoadingRazones(true);
+            setErrorRazones(null);
             axios.get(`${API}/siesa/razones-sociales`, { headers: authHeaders })
                 .then(res => {
-                    if (Array.isArray(res.data)) {
-                        setRazonesSociales(res.data);
-                    } else {
-                        setRazonesSociales([]);
-                    }
+                    const lista = Array.isArray(res.data) ? res.data : [];
+                    setRazonesSociales(lista);
+                    // Antes un fallo del servicio se veia igual que "no hay
+                    // clientes": el buscador decia "Sin resultados" y nadie
+                    // sabia que el problema estaba en SIESA.
+                    if (!lista.length) setErrorRazones({ texto: 'SIESA no devolvio ninguna razon social.', detalle: '' });
                 })
-                .catch(() => setRazonesSociales([]))
+                .catch(err => {
+                    setRazonesSociales([]);
+                    setErrorRazones(mensajeError(err, 'No se pudo consultar la lista de clientes en SIESA.'));
+                })
                 .finally(() => setLoadingRazones(false));
         }
     }, [tipo]);
@@ -108,6 +141,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     useEffect(() => {
         if (tipo === 'Externa' && clienteNombre) {
             setLoadingFacturas(true);
+            setErrorFacturas(null);
             setNumeroFactura('');
             setFacturas([]);
             axios.get(`${API}/siesa/facturas`, {
@@ -116,17 +150,17 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             })
                 .then(res => {
                     const data = res.data?.Datos || res.data;
-                    if (Array.isArray(data)) {
-                        setFacturas(data);
-                    } else {
-                        setFacturas([]);
-                    }
+                    setFacturas(Array.isArray(data) ? data : []);
                 })
-                .catch(() => setFacturas([]))
+                .catch(err => {
+                    setFacturas([]);
+                    setErrorFacturas(mensajeError(err, 'No se pudieron consultar las facturas en SIESA.'));
+                })
                 .finally(() => setLoadingFacturas(false));
         } else {
             setFacturas([]);
             setNumeroFactura('');
+            setErrorFacturas(null);
         }
     }, [clienteNombre]);
 
@@ -400,6 +434,11 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                             loading={loadingRazones}
                                             loadingText="Cargando razones sociales..."
                                         />
+                                        {errorRazones && !loadingRazones && (
+                                            <p className="mt-1.5 text-xs text-red-400" title={errorRazones.detalle}>
+                                                {errorRazones.texto}
+                                            </p>
+                                        )}
                                     </div>
 
                                     {/* Paso 2: Factura */}
@@ -411,7 +450,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                             </div>
                                         ) : (
                                             <select
-                                                value={facturas.findIndex(f => (f['No Documento'] || '') === numeroFactura && numeroFactura !== '')}
+                                                value={facturaIdx}
                                                 onChange={onFacturaChange}
                                                 className={`${inputCls} ${!numeroFactura ? 'text-textDim' : ''}`}
                                                 style={{ background: '#0f1923' }}
@@ -421,18 +460,25 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                     {!clienteNombre
                                                         ? '— Primero seleccione una razon social —'
                                                         : facturas.length === 0
-                                                            ? '— No hay facturas disponibles —'
+                                                            ? (errorFacturas ? '— No se pudieron cargar las facturas —' : '— No hay facturas disponibles —')
                                                             : `— Seleccionar factura (${facturas.length} encontradas) —`}
                                                 </option>
                                                 {facturas.map((f, idx) => (
-                                                    <option key={idx} value={idx} style={{ background: '#0f1923' }}>
-                                                        {f['No Documento'] || `Factura ${idx + 1}`}
-                                                        {f['Documento'] ? ` — ${f['Documento']}` : ''}
-                                                        {f['Referencia'] ? ` — ${f['Referencia']}` : ''}
-                                                        {f['Fecha'] ? ` — ${f['Fecha']}` : ''}
+                                                    <option key={f['No Documento'] ?? idx} value={idx} style={{ background: '#0f1923' }}>
+                                                        {[
+                                                            f['No Documento'] || `Factura ${idx + 1}`,
+                                                            f['Documento'],
+                                                            fechaCorta(f['Fecha']),
+                                                            f['Lineas'] > 1 ? `${f['Lineas']} items` : '',
+                                                        ].filter(Boolean).join('  —  ')}
                                                     </option>
                                                 ))}
                                             </select>
+                                        )}
+                                        {errorFacturas && !loadingFacturas && (
+                                            <p className="mt-1.5 text-xs text-red-400" title={errorFacturas.detalle}>
+                                                {errorFacturas.texto}
+                                            </p>
                                         )}
                                     </div>
 
