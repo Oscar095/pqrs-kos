@@ -30,7 +30,10 @@ const parrafos = (texto) => String(texto || '')
 
 export const construirCartaHTML = ({ ticket, carta, firma = null, logo }) => `
 <div class="carta">
-  <div class="banda"></div>
+  <svg class="banda" viewBox="0 0 1000 34" preserveAspectRatio="none" aria-hidden="true">
+    <polygon points="0,0 1000,0 1000,34 0,34" fill="#8FC0DF"/>
+    <polygon points="0,0 355,0 295,34 0,34" fill="#4FC1EA"/>
+  </svg>
   <div class="membrete"><img src="${logo}" alt="Kos Colombia"></div>
 
   <p class="lugar"><strong>${esc(carta.Ciudad || 'Yumbo')}, ${esc(fechaLarga(carta.Fecha))}</strong></p>
@@ -63,17 +66,22 @@ export const ESTILOS_CARTA = `
     font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
     font-size: 11pt; line-height: 1.6; color: #16232e;
     padding: 0 22mm 18mm;
+    /* Imprescindible: sin esto el navegador descarta los fondos al imprimir y
+       la banda del membrete desaparece del PDF, aunque se vea en pantalla. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-  /* Banda superior del membrete, con el corte diagonal a la izquierda */
+  /* Banda superior del membrete, con el corte diagonal a la izquierda.
+     Va como SVG y no como fondo CSS: los fondos se omiten al imprimir salvo
+     que el usuario active "graficos de fondo", pero un SVG siempre se dibuja. */
   .carta .banda {
-    height: 32px;
+    display: block;
+    width: calc(100% + 44mm);
+    height: 34px;
     margin: 0 -22mm;
-    background: linear-gradient(100deg,
-      #4FC1EA 0, #4FC1EA 30%,
-      #8FC0DF 30.1%, #8FC0DF 100%);
   }
-  .carta .membrete { text-align: right; padding-top: 10px; margin-bottom: 22px; }
-  .carta .membrete img { height: 74px; width: auto; }
+  .carta .membrete { text-align: right; padding-top: 12px; margin-bottom: 24px; }
+  .carta .membrete img { height: 104px; width: auto; }
   .carta p { margin: 0 0 14px; }
   .carta .lugar { margin-bottom: 24px; }
   .carta .dest { margin-bottom: 18px; }
