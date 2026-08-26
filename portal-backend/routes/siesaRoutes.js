@@ -57,7 +57,11 @@ function facturasUnicas(filas) {
         const numero = fila?.['No Documento'];
         if (numero === undefined || numero === null || numero === '') continue;
 
-        const clave = String(numero);
+        // El consecutivo es por tipo de documento, asi que KN 96 y KX 96 son dos
+        // facturas distintas (y de clientes distintos): hay 96 numeros repetidos
+        // entre los dos tipos. La llave tiene que incluir el tipo.
+        const tipo = texto(fila['Documento']) || '';
+        const clave = `${tipo}::${numero}`;
         const existente = porDocumento.get(clave);
         if (existente) {
             existente.Lineas += 1;
@@ -66,7 +70,7 @@ function facturasUnicas(filas) {
 
         porDocumento.set(clave, {
             'No Documento': numero,
-            'Documento': texto(fila['Documento']) || '',
+            'Documento': tipo,
             'Fecha': fila['Fecha'] || '',
             'Cliente': texto(fila['Cliente']) || '',
             'Lineas': 1,

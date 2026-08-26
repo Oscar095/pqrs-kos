@@ -38,6 +38,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [clienteNombre, setClienteNombre] = useState('');
     const [facturas, setFacturas] = useState([]);
     const [numeroFactura, setNumeroFactura] = useState('');
+    // El indice de la factura elegida se guarda tal cual. Reconstruirlo a partir
+    // del numero no sirve: el consecutivo es por tipo de documento, asi que KN 96
+    // y KX 96 son facturas distintas y el numero solo no las diferencia.
+    const [facturaSel, setFacturaSel] = useState('');
     const [loadingRazones, setLoadingRazones] = useState(false);
     const [loadingFacturas, setLoadingFacturas] = useState(false);
     const [errorRazones, setErrorRazones] = useState(null);
@@ -78,14 +82,6 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         [referencias]
     );
 
-    // findIndex devuelve -1 cuando no hay factura elegida, y con value="-1" el
-    // <select> se queda sin ninguna opcion que coincida y no muestra el texto
-    // guia. Sin factura el valor tiene que ser la cadena vacia.
-    const facturaIdx = useMemo(() => {
-        if (numeroFactura === '') return '';
-        const idx = facturas.findIndex(f => String(f['No Documento'] ?? '') === String(numeroFactura));
-        return idx >= 0 ? idx : '';
-    }, [facturas, numeroFactura]);
 
     // Load tipos de solicitud y referencias (ítems)
     useEffect(() => {
@@ -143,6 +139,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             setLoadingFacturas(true);
             setErrorFacturas(null);
             setNumeroFactura('');
+            setFacturaSel('');
             setFacturas([]);
             axios.get(`${API}/siesa/facturas`, {
                 headers: authHeaders,
@@ -160,6 +157,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
         } else {
             setFacturas([]);
             setNumeroFactura('');
+            setFacturaSel('');
             setErrorFacturas(null);
         }
     }, [clienteNombre]);
@@ -167,6 +165,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     // When a factura is selected, auto-fill fields
     const onFacturaChange = (e) => {
         const idx = e.target.value;
+        setFacturaSel(idx);
         if (idx === '') {
             setNumeroFactura('');
             return;
@@ -450,7 +449,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                             </div>
                                         ) : (
                                             <select
-                                                value={facturaIdx}
+                                                value={facturaSel}
                                                 onChange={onFacturaChange}
                                                 className={`${inputCls} ${!numeroFactura ? 'text-textDim' : ''}`}
                                                 style={{ background: '#0f1923' }}
@@ -464,7 +463,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                             : `— Seleccionar factura (${facturas.length} encontradas) —`}
                                                 </option>
                                                 {facturas.map((f, idx) => (
-                                                    <option key={f['No Documento'] ?? idx} value={idx} style={{ background: '#0f1923' }}>
+                                                    <option key={`${f['Documento'] ?? ''}-${f['No Documento'] ?? idx}`} value={idx} style={{ background: '#0f1923' }}>
                                                         {[
                                                             f['No Documento'] || `Factura ${idx + 1}`,
                                                             f['Documento'],
