@@ -1,6 +1,7 @@
 import express from 'express';
 import { verifyToken } from '../middleware/auth.js';
 import { CacheStore } from '../utils/cache.js';
+import { connectDB } from '../config/db.js';
 
 const router = express.Router();
 // Configurable para poder apuntar a la API en local mientras se prueba.
@@ -92,6 +93,29 @@ router.get('/razones-sociales', async (req, res) => {
         res.json(razones);
     } catch (error) {
         console.error('Error fetching razones sociales:', error.message);
+
+        // Si SIESA no responde, el formulario de PQRS externas queda bloqueado
+        // porque el cliente es obligatorio. Como red de seguridad se ofrecen los
+        // clientes que ya tienen PQRS en el portal: es una lista mas corta, pero
+        // permite seguir trabajando. La cabecera avisa que no viene de SIESA.
+        try {
+            const pool = await connectDB();
+            const historicos = await pool.request().query(`
+                SELECT DISTINCT Cliente_Nombre
+                FROM PQRS_Tickets
+                WHERE Cliente_Nombre IS NOT NULL AND LTRIM(RTRIM(Cliente_Nombre)) <> ''
+                ORDER BY Cliente_Nombre
+            `);
+            const lista = historicos.recordset.map(r => r.Cliente_Nombre);
+
+            if (lista.length) {
+                res.set('X-Clientes-Origen', 'historial-portal');
+                return res.json(lista);
+            }
+        } catch (e) {
+            console.error('Tampoco se pudo leer el historial de clientes:', e.message);
+        }
+
         res.status(502).json({
             message: 'Error al consultar razones sociales desde SIESA',
             detail: error.message,
