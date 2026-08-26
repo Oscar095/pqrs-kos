@@ -96,3 +96,46 @@ export const registerAdmin = async (req, res) => {
         res.status(500).json({ message: 'Error interno del servidor' });
     }
 };
+
+
+// GET /api/auth/me
+// Devuelve el usuario tal como esta AHORA en la base y un token al dia. Sin
+// esto, los permisos concedidos por un administrador no surtian efecto hasta
+// que la persona cerrara sesion: tanto el token como la copia guardada en el
+// navegador conservaban los modulos viejos.
+export const me = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const result = await pool.request()
+            .input('Id', sql.INT, req.user.userId)
+            .query(`
+        SELECT u.Id, u.Name, u.Email, u.RoleId, r.Name as RoleName, u.IsActive, u.Modules
+        FROM PQRS_Users u
+        INNER JOIN PQRS_Roles r ON u.RoleId = r.Id
+        WHERE u.Id = @Id
+      `);
+
+        const user = result.recordset[0];
+        if (!user || !user.IsActive) {
+            return res.status(401).json({ message: 'La cuenta ya no esta activa' });
+        }
+
+        const modules = user.RoleId === 1
+            ? AVAILABLE_MODULES
+            : (user.Modules ? user.Modules.split(',').map(m => m.trim()).filter(Boolean) : []);
+
+        const token = jwt.sign(
+            { userId: user.Id, roleId: user.RoleId, email: user.Email, roleName: user.RoleName, name: user.Name, modules },
+            process.env.JWT_SECRET,
+            { expiresIn: '12h' }
+        );
+
+        res.json({
+            token,
+            user: { id: user.Id, name: user.Name, email: user.Email, roleId: user.RoleId, roleName: user.RoleName, modules }
+        });
+    } catch (error) {
+        console.error('Error en /me:', error);
+        res.status(500).json({ message: 'Error al refrescar la sesion' });
+    }
+};

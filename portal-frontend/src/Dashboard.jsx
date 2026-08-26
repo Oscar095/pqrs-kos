@@ -375,7 +375,7 @@ const Dashboard = ({ user, onLogout }) => {
         hasModule('analisis') && { id: 'analisis', label: 'Análisis', icon: LineChart },
         hasModule('aprobaciones') && { id: 'aprobaciones', label: 'Aprobaciones', icon: ShieldCheck },
         hasModule('evidencias') && { id: 'evidencias', label: 'Registros y Evidencias', icon: FileImage },
-        { id: 'base_capa', label: 'Base Capa', icon: Layers },
+        hasModule('base_capa') && { id: 'base_capa', label: 'Base Capa', icon: Layers },
     ].filter(Boolean);
 
     const tabLabel = {

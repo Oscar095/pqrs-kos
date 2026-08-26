@@ -2,7 +2,7 @@ import { sql, connectDB } from '../config/db.js';
 import bcrypt from 'bcryptjs';
 
 // Lista de modulos disponibles en el sistema
-export const AVAILABLE_MODULES = ['dashboard', 'pqrs_externas', 'pqrs_internas', 'usuarios', 'configuracion', 'analisis', 'motivos', 'aprobaciones', 'evidencias', 'eliminar_historial', 'editar_pqrs', 'eliminar_pqrs', 'base_capa'];
+export const AVAILABLE_MODULES = ['dashboard', 'pqrs_externas', 'pqrs_internas', 'usuarios', 'configuracion', 'analisis', 'motivos', 'aprobaciones', 'evidencias', 'investigacion', 'eliminar_historial', 'editar_pqrs', 'eliminar_pqrs', 'base_capa'];
 
 export const getUsers = async (req, res) => {
     try {

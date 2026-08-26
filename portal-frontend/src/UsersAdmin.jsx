@@ -14,6 +14,7 @@ const ALL_MODULES = [
     { key: 'motivos', label: 'Motivos Detalle (Tickets)' },
     { key: 'aprobaciones', label: 'Aprobaciones' },
     { key: 'evidencias', label: 'Registros y Evidencias' },
+    { key: 'base_capa', label: 'Base Capa' },
     { key: 'eliminar_historial', label: 'Eliminar Historial PQRS' },
     { key: 'investigacion', label: 'Investigacion del Reclamo (F-035)' },
     { key: 'editar_pqrs', label: 'Editar Información PQRS' },

@@ -80,10 +80,12 @@ export const ESTILOS_CARTA = `
     height: 34px;
     margin: 0 -22mm;
   }
-  .carta .membrete { text-align: right; padding-top: 12px; margin-bottom: 24px; }
+  /* El logo va pegado a la banda y la fecha arranca justo debajo: con mas aire
+     el cuerpo de la carta quedaba empujado demasiado hacia el centro. */
+  .carta .membrete { text-align: right; padding-top: 6px; margin-bottom: 6px; }
   .carta .membrete img { height: 104px; width: auto; }
   .carta p { margin: 0 0 14px; }
-  .carta .lugar { margin-bottom: 24px; }
+  .carta .lugar { margin-bottom: 20px; }
   .carta .dest { margin-bottom: 18px; }
   .carta .asunto { margin-bottom: 20px; }
   .carta .cuerpo p { text-align: justify; margin: 0 0 14px; }
