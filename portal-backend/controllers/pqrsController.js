@@ -147,9 +147,23 @@ export const getPqrsList = async (req, res) => {
       WHERE 1=1
     `;
 
-        if (req.user.roleId === 5) { // Operador
-            sqlQuery += ` AND t.CreatedByUserId = @UserId `;
-            request.input('UserId', sql.INT, req.user.userId);
+        // El Operador solo ve lo que el mismo creo, SALVO que un administrador le
+        // haya concedido el modulo de esa seccion: conceder "PQRS Externas" debe
+        // significar que ve las PQRS externas, no una pantalla vacia.
+        if (req.user.roleId === 5) {
+            const modules = typeof req.user.modules === 'string'
+                ? req.user.modules.split(',').map(m => m.trim())
+                : (req.user.modules || []);
+
+            const puedeVerTodo =
+                (tipo === 'Externa' && modules.includes('pqrs_externas')) ||
+                (tipo === 'Interna' && modules.includes('pqrs_internas')) ||
+                (!tipo && modules.includes('dashboard'));
+
+            if (!puedeVerTodo) {
+                sqlQuery += ` AND t.CreatedByUserId = @UserId `;
+                request.input('UserId', sql.INT, req.user.userId);
+            }
         }
 
         if (tipo) {
