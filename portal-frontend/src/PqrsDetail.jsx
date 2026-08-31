@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import axios from 'axios';
-import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil, AlertTriangle, FlaskConical } from 'lucide-react';
+import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil, AlertTriangle, FlaskConical, Settings2 } from 'lucide-react';
 import { ticketCode } from './utils/ticketCode';
 import InvestigacionModal from './components/InvestigacionModal';
 
@@ -8,7 +8,7 @@ const API = '/api';
 const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 const isImage = (mimeType) => mimeType && mimeType.startsWith('image/');
 
-const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
+const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
     const [ticket, setTicket] = useState(null);
     const [history, setHistory] = useState([]);
     const [attachments, setAttachments] = useState([]);
@@ -41,6 +41,8 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
     const [aprobadores, setAprobadores] = useState([]);
     const canEditPlanes = [1, 2, 3].includes(user.roleId);
     const canEditInvestigacion = user?.roleId === 1 || user?.modules?.includes('investigacion');
+    // Gestionar lleva a Analisis: solo tiene sentido si puede entrar alli
+    const canVerAnalisis = user?.roleId === 1 || user?.modules?.includes('analisis');
     const [showInvestigacion, setShowInvestigacion] = useState(false);
     const [investigacionEstado, setInvestigacionEstado] = useState(null);
     const canDeleteHistory = user?.roleId === 1 || user?.modules?.includes('eliminar_historial');
@@ -1097,8 +1099,16 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                     'Cumplido': 'bg-slaSafe/10 text-slaSafe border-slaSafe/20',
                                     'Vencido': 'bg-slaDanger/10 text-red-400 border-slaDanger/20',
                                 }[p.Estado] || 'bg-white/5 text-gray-400 border-white/10';
+                                // La tarjeta entera toma el color del estado: asi se
+                                // distingue de un vistazo lo cumplido de lo pendiente.
+                                const tarjeta = {
+                                    'Pendiente': 'border-slaWarning/30 bg-slaWarning/[0.06]',
+                                    'En Progreso': 'border-primary/30 bg-primary/[0.06]',
+                                    'Cumplido': 'border-slaSafe/30 bg-slaSafe/[0.06]',
+                                    'Vencido': 'border-slaDanger/30 bg-slaDanger/[0.06]',
+                                }[p.Estado] || 'border-white/5';
                                 return (
-                                    <div key={p.Id} className="glass border border-white/5 rounded-xl p-3 sm:p-4 space-y-2">
+                                    <div key={p.Id} className={`glass border rounded-xl p-3 sm:p-4 space-y-2 ${tarjeta}`}>
                                         <div className="flex items-start justify-between gap-2">
                                             <p className="text-sm font-semibold text-white flex-1">{p.Que}</p>
                                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex-shrink-0 ${badge}`}>
@@ -1126,6 +1136,16 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate }) => {
                                             <span>Creado: {p.CreatedAt ? new Date(p.CreatedAt).toLocaleDateString() : ''}</span>
                                             {p.CreatedByName && <span>Por: {p.CreatedByName}</span>}
                                         </div>
+
+                                        {canVerAnalisis && onGestionarPlan && (
+                                            <button
+                                                type="button"
+                                                onClick={() => { setShowPlanesList(false); onClose(); onGestionarPlan(p.Id); }}
+                                                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-white/5 hover:bg-primary/15 border border-white/10 hover:border-primary/30 text-textMuted hover:text-primary rounded-xl text-xs font-semibold transition-colors"
+                                            >
+                                                <Settings2 className="w-3.5 h-3.5" /> Gestionar y dar seguimiento
+                                            </button>
+                                        )}
                                     </div>
                                 );
                             })}

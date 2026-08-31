@@ -15,7 +15,16 @@ const estadoBadge = (estado) => {
     return map[estado] || 'bg-white/5 text-gray-400 border-white/10';
 };
 
-const PlanesDeAccion = ({ user }) => {
+// Tinte de la fila completa: verde cumplido, naranja pendiente. Se distingue
+// de un vistazo sin tener que leer cada etiqueta.
+const estadoFila = (estado) => ({
+    'Pendiente': 'bg-slaWarning/[0.07] hover:bg-slaWarning/[0.12]',
+    'En Progreso': 'bg-primary/[0.07] hover:bg-primary/[0.12]',
+    'Cumplido': 'bg-slaSafe/[0.07] hover:bg-slaSafe/[0.12]',
+    'Vencido': 'bg-slaDanger/[0.07] hover:bg-slaDanger/[0.12]',
+}[estado] || 'hover:bg-white/[0.03]');
+
+const PlanesDeAccion = ({ user, planInicial = null, onPlanInicialAbierto }) => {
     const [planes, setPlanes] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -70,6 +79,14 @@ const PlanesDeAccion = ({ user }) => {
 
     useEffect(() => { loadTickets(); loadAprobadores(); }, []);
     useEffect(() => { loadPlanes(); }, [search, filterEstado, filterTipo, orden]);
+
+    // Al entrar desde el boton "Gestionar" de una PQRS, se abre directamente el
+    // detalle de ese plan para no obligar a buscarlo en la lista.
+    useEffect(() => {
+        if (!planInicial) return;
+        openDetail(planInicial).finally(() => onPlanInicialAbierto?.());
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [planInicial]);
 
     const openCreate = () => {
         setEditingId(null);
@@ -248,7 +265,7 @@ const PlanesDeAccion = ({ user }) => {
                         <div className="px-5 py-12 text-center text-textMuted text-sm">No hay planes de accion.</div>
                     ) : planes.map(p => (
                         <div key={p.Id} onClick={() => openDetail(p.Id)}
-                            className="px-3 py-3 cursor-pointer hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors">
+                            className={`px-3 py-3 cursor-pointer transition-colors ${estadoFila(p.Estado)}`}>
                             <div className="flex items-start justify-between gap-2">
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 mb-1">
@@ -302,7 +319,7 @@ const PlanesDeAccion = ({ user }) => {
                             ) : planes.length === 0 ? (
                                 <tr><td colSpan="7" className="px-5 py-12 text-center text-textMuted text-sm">No hay planes de accion.</td></tr>
                             ) : planes.map(p => (
-                                <tr key={p.Id} className="hover:bg-white/[0.03] transition-colors">
+                                <tr key={p.Id} className={`transition-colors ${estadoFila(p.Estado)}`}>
                                     <td className="px-4 py-3">
                                         <span className="text-xs text-textDim font-mono">#{p.TicketId}</span>
                                         <p className="text-sm text-white font-medium truncate max-w-[160px]">{p.TicketTitulo}</p>

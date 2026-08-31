@@ -54,6 +54,8 @@ const Dashboard = ({ user, onLogout }) => {
     const [showForm, setShowForm] = useState(false);
     const [showFormTipo, setShowFormTipo] = useState('Externa');
     const [selectedTicketId, setSelectedTicketId] = useState(null);
+    // Plan de accion que se debe abrir al entrar a Analisis desde una PQRS
+    const [planAGestionar, setPlanAGestionar] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -1061,7 +1063,13 @@ const Dashboard = ({ user, onLogout }) => {
 
                     {activeTab === 'evidencias' && <Evidencias user={user} />}
 
-                    {activeTab === 'analisis' && <PlanesDeAccion user={user} />}
+                    {activeTab === 'analisis' && (
+                        <PlanesDeAccion
+                            user={user}
+                            planInicial={planAGestionar}
+                            onPlanInicialAbierto={() => setPlanAGestionar(null)}
+                        />
+                    )}
 
                     {activeTab === 'base_capa' && <BaseCapa user={user} />}
                 </div>
@@ -1084,6 +1092,7 @@ const Dashboard = ({ user, onLogout }) => {
                     user={user}
                     onClose={() => setSelectedTicketId(null)}
                     onUpdate={fetchTickets}
+                    onGestionarPlan={(planId) => { setPlanAGestionar(planId); setActiveTab('analisis'); }}
                 />
             )}
             <BottomNav navItems={navItems} activeTab={activeTab} setActiveTab={setActiveTab} />
