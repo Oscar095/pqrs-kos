@@ -663,6 +663,13 @@ export const initTables = async () => {
       );
     `);
 
+    // Area que detecta el hallazgo. Aplica a las investigaciones de PQRS
+    // internas, donde no hay cliente sino un area que reporta.
+    await pool.request().query(`
+      IF COL_LENGTH('PQRS_Investigaciones', 'Area') IS NULL
+        ALTER TABLE PQRS_Investigaciones ADD Area NVARCHAR(200) NULL;
+    `);
+
     console.log('Database schema initialization complete.');
 };
 

@@ -115,6 +115,9 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
     const [showCarta, setShowCarta] = useState(false);
     const [carta, setCarta] = useState(null);
 
+    // En las internas no hay cliente ni carta al cliente: hay un area que
+    // detecta y un responsable de atenderlo.
+    const esInterna = ticket.Tipo === 'Interna';
     const puedeEditar = user?.roleId === 1 || user?.modules?.includes('investigacion');
     const bloqueado = estado === 'Finalizada' || !puedeEditar;
 
@@ -126,6 +129,7 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
         TipoDefecto: ticket.MotivoDetalleNombre || '',
         TipoAccion: 'Acción correctiva',
         ProcesosInvolucrados: ticket.AreaDetecta || '',
+        Area: ticket.AreaDetecta || '',
         ReportadoPor: ticket.CreatedByName || '',
         FechaRespuesta: '',
         Descripcion: ticket.Descripcion || '',
@@ -152,6 +156,7 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                         TipoDefecto: d.TipoDefecto || '',
                         TipoAccion: d.TipoAccion || '',
                         ProcesosInvolucrados: d.ProcesosInvolucrados || '',
+                        Area: d.Area || '',
                         ReportadoPor: d.ReportadoPor || '',
                         FechaRespuesta: soloFecha(d.FechaRespuesta),
                         Descripcion: d.Descripcion || '',
@@ -409,7 +414,7 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                                 <input type="date" value={form.FechaRecepcion} onChange={set('FechaRecepcion')} disabled={bloqueado} className={inputCls} />
                             </div>
                             <div className="sm:col-span-2">
-                                <label className={labelCls}>Nombre cliente</label>
+                                <label className={labelCls}>{esInterna ? 'Nombre de responsable' : 'Nombre cliente'}</label>
                                 <input type="text" value={form.ClienteNombre} onChange={set('ClienteNombre')} disabled={bloqueado} className={inputCls} />
                             </div>
                             <div>
@@ -434,6 +439,12 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                                 <label className={labelCls}>Proceso(s) involucrado(s)</label>
                                 <input type="text" value={form.ProcesosInvolucrados} onChange={set('ProcesosInvolucrados')} disabled={bloqueado} className={inputCls} />
                             </div>
+                            {esInterna && (
+                                <div>
+                                    <label className={labelCls}>Area que detecta</label>
+                                    <input type="text" value={form.Area} onChange={set('Area')} disabled={bloqueado} className={inputCls} />
+                                </div>
+                            )}
                             <div>
                                 <label className={labelCls}>Reporta (nombre y cargo)</label>
                                 <input type="text" value={form.ReportadoPor} onChange={set('ReportadoPor')} disabled={bloqueado} className={inputCls} />
@@ -649,6 +660,7 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                             <Printer className="w-3.5 h-3.5" /> Guardar en PDF
                         </button>
 
+                        {!esInterna && (
                         <button
                             type="button"
                             onClick={() => setShowCarta(true)}
@@ -660,6 +672,7 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                         >
                             <Mail className="w-3.5 h-3.5" /> Carta respuesta
                         </button>
+                        )}
 
                         {estado === 'Finalizada' && puedeEditar && (
                             <button type="button" onClick={reabrir}

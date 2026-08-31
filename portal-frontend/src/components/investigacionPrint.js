@@ -192,6 +192,8 @@ export const ESTILOS_INVESTIGACION = `
 // el generador de PDF.
 export const construirInvestigacionHTML = ({ ticket, form, acciones = [], eficacia = [], firma = null, fotos = [], logo }) => {
     const codigo = ticketCode(ticket);
+    // Las internas no tienen cliente: llevan responsable y area que detecta
+    const esInterna = ticket.Tipo === 'Interna';
     return `
 <header>
   <img src="${logo}" alt="Kos Colombia">
@@ -210,9 +212,10 @@ export const construirInvestigacionHTML = ({ ticket, form, acciones = [], eficac
   ${dato('Fecha de recepcion', fecha(form.FechaRecepcion))}
   ${dato('Fuente', form.Fuente)}
   ${dato('Tipo de accion', form.TipoAccion)}
-  ${dato('Cliente', form.ClienteNombre)}
+  ${dato(esInterna ? 'Responsable' : 'Cliente', form.ClienteNombre)}
   ${dato('Tipo de defecto', form.TipoDefecto)}
   ${dato('Proceso(s) involucrado(s)', form.ProcesosInvolucrados)}
+  ${esInterna ? dato('Area que detecta', form.Area) : ''}
   ${dato('Reporta', form.ReportadoPor)}
   ${dato('Fecha de respuesta', fecha(form.FechaRespuesta))}
   ${dato('Elaborado por', form.ElaboradoPor)}

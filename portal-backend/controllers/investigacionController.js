@@ -18,6 +18,7 @@ const CAMPOS = [
     ['FechaRecepcion', sql.Date], ['ClienteNombre', sql.NVarChar], ['Fuente', sql.NVarChar],
     ['TipoDefecto', sql.NVarChar], ['TipoAccion', sql.NVarChar], ['ProcesosInvolucrados', sql.NVarChar],
     ['ReportadoPor', sql.NVarChar], ['FechaRespuesta', sql.Date], ['Descripcion', sql.NVarChar],
+    ['Area', sql.NVarChar],
     ['AnalisisCausa', sql.NVarChar], ['CausaRaiz', sql.NVarChar], ['ElaboradoPor', sql.NVarChar],
     ['CargoElaborado', sql.NVarChar], ['EficaciaMetodo', sql.NVarChar],
     ['EficaciaEvidencia', sql.NVarChar], ['EficaciaFecha', sql.Date],
