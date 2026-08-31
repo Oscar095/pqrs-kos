@@ -589,9 +589,9 @@ const PlanesDeAccion = ({ user, planInicial = null, onPlanInicialAbierto }) => {
                                 </>
                             )}
                             <div>
-                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Observaciones</label>
+                                <label className="block text-sm font-semibold text-textMuted mb-1.5">Seguimiento</label>
                                 <textarea value={form.Observaciones} onChange={e => setForm(p => ({ ...p, Observaciones: e.target.value }))}
-                                    rows={3} placeholder="Observaciones adicionales..."
+                                    rows={3} placeholder="Avances, acuerdos y resultados del seguimiento..."
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder:text-textDim resize-y" />
                             </div>
 
@@ -684,9 +684,9 @@ const PlanesDeAccion = ({ user, planInicial = null, onPlanInicialAbierto }) => {
                             </div>
 
                             <div className="mb-4">
-                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Observaciones</span>
+                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Seguimiento</span>
                                 <p className="text-sm text-textMuted mt-1 whitespace-pre-wrap">
-                                    {detailData.Observaciones || <span className="text-textDim italic">Sin observaciones</span>}
+                                    {detailData.Observaciones || <span className="text-textDim italic">Sin seguimiento registrado</span>}
                                 </p>
                             </div>
 

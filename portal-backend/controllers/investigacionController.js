@@ -242,7 +242,9 @@ export const finalizarInvestigacion = async (req, res) => {
                 .input('Que', sql.NVarChar, a.Accion)
                 .input('Quien', sql.NVarChar, a.Responsable)
                 .input('FechaCompromiso', sql.Date, a.Fecha)
-                .input('Observaciones', sql.NVarChar, 'Generado desde la investigacion del reclamo (F-035)')
+                // Observaciones queda vacio a proposito: ese campo es el seguimiento
+                // del plan y lo diligencia quien lo gestiona, no el sistema.
+                .input('Observaciones', sql.NVarChar, null)
                 .input('CreatedByUserId', sql.Int, req.user.userId)
                 .query(`INSERT INTO PQRS_PlanesAccion
                             (TicketId, Que, Quien, FechaCompromiso, Observaciones, CreatedByUserId)

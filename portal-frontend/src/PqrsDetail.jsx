@@ -35,7 +35,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
     // Planes de Acción
     const [planes, setPlanes] = useState([]);
     const [showPlanModal, setShowPlanModal] = useState(false);
-    const [planForm, setPlanForm] = useState({ Que: '', Quien: '', FechaCompromiso: '', Observaciones: '' });
+    const [planForm, setPlanForm] = useState({ Que: '', Quien: '', FechaCompromiso: '' });
     const [savingPlan, setSavingPlan] = useState(false);
     const [showPlanesList, setShowPlanesList] = useState(false);
     const [aprobadores, setAprobadores] = useState([]);
@@ -153,7 +153,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                 ...planForm
             }, { headers: authHdr() });
             setShowPlanModal(false);
-            setPlanForm({ Que: '', Quien: '', FechaCompromiso: '', Observaciones: '' });
+            setPlanForm({ Que: '', Quien: '', FechaCompromiso: '' });
             fetchDetail();
         } catch (e) { alert(e.response?.data?.message || 'Error al crear plan'); }
         finally { setSavingPlan(false); }
@@ -1041,16 +1041,13 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                                     className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all"
                                 />
                             </div>
-                            <div>
-                                <label className="block text-xs font-semibold text-textMuted mb-1.5">Observaciones</label>
-                                <textarea
-                                    value={planForm.Observaciones}
-                                    onChange={e => setPlanForm(prev => ({ ...prev, Observaciones: e.target.value }))}
-                                    rows={2}
-                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-textDim focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all resize-none"
-                                    placeholder="Observaciones adicionales..."
-                                />
-                            </div>
+                            {/* El seguimiento no se diligencia al crear el plan: se
+                                registra despues desde Analisis, donde ademas se
+                                adjuntan las evidencias. */}
+                            <p className="text-[11px] text-textDim italic">
+                                El seguimiento se registra desde Analisis, con el boton
+                                "Gestionar y dar seguimiento" del plan.
+                            </p>
                         </div>
                         <div className="flex justify-end gap-2 p-4 border-t border-white/5">
                             <button onClick={() => setShowPlanModal(false)} className="px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-textMuted rounded-xl text-sm font-semibold transition-colors">
@@ -1130,7 +1127,10 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                                             </div>
                                         </div>
                                         {p.Observaciones && (
-                                            <p className="text-xs text-textDim bg-white/5 rounded-lg px-2.5 py-2 border border-white/5">{p.Observaciones}</p>
+                                            <div className="bg-white/5 rounded-lg px-2.5 py-2 border border-white/5">
+                                                <span className="block text-[9px] text-textDim uppercase tracking-widest font-bold mb-0.5">Seguimiento</span>
+                                                <p className="text-xs text-textMuted whitespace-pre-wrap">{p.Observaciones}</p>
+                                            </div>
                                         )}
                                         <div className="flex items-center justify-between text-[10px] text-textDim pt-1 border-t border-white/5">
                                             <span>Creado: {p.CreatedAt ? new Date(p.CreatedAt).toLocaleDateString() : ''}</span>
