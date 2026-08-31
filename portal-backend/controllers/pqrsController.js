@@ -14,6 +14,25 @@ const getBlobContainerClient = () => {
     );
 };
 
+// Datos de quien radico el ticket en el portal. El aviso de cierre va dirigido
+// a esa persona, no a quien ejecuta el cierre.
+const datosCreador = async (pool, ticketId) => {
+    try {
+        const r = await pool.request()
+            .input('Id', sql.INT, ticketId)
+            .query(`
+        SELECT u.Email, u.Name
+        FROM PQRS_Tickets t
+        INNER JOIN PQRS_Users u ON t.CreatedByUserId = u.Id
+        WHERE t.Id = @Id
+      `);
+        return r.recordset[0] || null;
+    } catch (e) {
+        console.error('[webhook] No se pudo resolver el creador del ticket:', e.message);
+        return null;
+    }
+};
+
 export const createPqrs = async (req, res) => {
     try {
         const {
@@ -112,7 +131,10 @@ export const createPqrs = async (req, res) => {
         // Fire-and-forget — SIN await para no bloquear la respuesta al cliente
         const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
         enviarWebhookPQRS({
-            email_creador: req.user.email,
+            email_creador:  req.user.email,
+            nombre_creador: req.user.name || '',
+            email_actor:    req.user.email,
+            nombre_actor:   req.user.name || '',
             titulo:        Titulo,
             cliente:       Tipo === 'Externa' ? (Cliente_Nombre || '') : (AreaDetecta || ''),
             descripcion:   Descripcion,
@@ -276,19 +298,30 @@ export const updatePqrsStatus = async (req, res) => {
         VALUES (@TicketId, @UserId, @ActionType, @Comment)
       `);
 
-        // Fire-and-forget webhook — SIN await
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
-        enviarWebhookPQRS({
-            email_creador: req.user.email,
-            titulo:        ticketData.Titulo,
-            cliente:       ticketData.Tipo === 'Externa' ? (ticketData.Cliente_Nombre || '') : (ticketData.AreaDetecta || ''),
-            descripcion:   ticketData.Descripcion,
-            link:          `${frontendUrl}/?ticket=${id}`,
-            tipo:          ticketData.Tipo,
-            id:            parseInt(id),
-            metodo:        'CambioEstado',
-            estado_nuevo:  Estado,
-        });
+        // Solo se avisa al CERRAR el ticket: los demas cambios de estado son
+        // tramite interno y no ameritan correo. El aviso va dirigido a quien
+        // radico la PQRS, no a quien ejecuta el cierre.
+        if (Estado === 'Cerrado') {
+            const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
+            const creador = await datosCreador(pool, id);
+
+            // Fire-and-forget webhook — SIN await
+            enviarWebhookPQRS({
+                email_creador:  creador?.Email || req.user.email,
+                nombre_creador: creador?.Name || '',
+                email_actor:    req.user.email,
+                nombre_actor:   req.user.name || '',
+                titulo:         ticketData.Titulo,
+                cliente:        ticketData.Tipo === 'Externa' ? (ticketData.Cliente_Nombre || '') : (ticketData.AreaDetecta || ''),
+                descripcion:    ticketData.Descripcion,
+                link:           `${frontendUrl}/?ticket=${id}`,
+                tipo:           ticketData.Tipo,
+                id:             parseInt(id),
+                metodo:         'CambioEstado',
+                estado_nuevo:   Estado,
+                es_cierre:      true,
+            });
+        }
 
         res.json({ message: 'Estado actualizado correctamente' });
     } catch (error) {
@@ -387,20 +420,8 @@ export const addComment = async (req, res) => {
             }
         }
 
-        // Fire-and-forget webhook — SIN await
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
-        enviarWebhookPQRS({
-            email_creador: req.user.email,
-            titulo:        ticket.Titulo,
-            cliente:       ticket.Tipo === 'Externa' ? (ticket.Cliente_Nombre || '') : (ticket.AreaDetecta || ''),
-            descripcion:   ticket.Descripcion,
-            link:          `${frontendUrl}/?ticket=${id}`,
-            tipo:          ticket.Tipo,
-            id:            parseInt(id),
-            metodo:        'Comentario',
-            comentario:    Comment || '',
-            archivos:      req.files ? req.files.length : 0,
-        });
+        // Sin aviso por correo: un comentario es seguimiento del caso y generaba
+        // un correo por cada intervencion.
 
         res.json({ message: 'Comentario agregado' });
     } catch (error) {
@@ -623,18 +644,8 @@ export const updatePqrsInfo = async (req, res) => {
                 VALUES (@TicketId, @UserId, @ActionType, @Comment)
             `);
 
-        // Fire-and-forget webhook — SIN await
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4000';
-        enviarWebhookPQRS({
-            email_creador: req.user.email,
-            titulo:        Titulo,
-            cliente:       Tipo === 'Externa' ? (Cliente_Nombre || '') : (AreaDetecta || ''),
-            descripcion:   Descripcion,
-            link:          `${frontendUrl}/?ticket=${id}`,
-            tipo:          Tipo,
-            id:            parseInt(id),
-            metodo:        'Actualizacion',
-        });
+        // Sin aviso por correo: corregir los datos del ticket no es un hito que
+        // deba notificarse.
 
         res.json({ message: 'Información actualizada correctamente.' });
     } catch (error) {
