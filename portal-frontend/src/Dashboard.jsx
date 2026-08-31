@@ -333,6 +333,24 @@ const Dashboard = ({ user, onLogout }) => {
         };
     }, [allTickets, motivoColorIndex]);
 
+    const ultimaPorTipo = useMemo(() => {
+        const buscar = (tipo) => {
+            const delTipo = tickets.filter(t => t.Tipo === tipo && t.CreatedAt);
+            if (delTipo.length === 0) return null;
+
+            const ticket = delTipo.reduce((masReciente, t) =>
+                new Date(t.CreatedAt) > new Date(masReciente.CreatedAt) ? t : masReciente);
+
+            // Dias corridos contando de medianoche a medianoche, para que "hoy"
+            // sea 0 y "ayer" sea 1 sin importar la hora del registro.
+            const dia = (v) => { const d = new Date(v); d.setHours(0, 0, 0, 0); return d; };
+            const dias = Math.max(0, Math.round((dia(new Date()) - dia(ticket.CreatedAt)) / 86400000));
+
+            return { ticket, dias };
+        };
+        return { Externa: buscar('Externa'), Interna: buscar('Interna') };
+    }, [tickets]);
+
     const calcDias = (ticket) => {
         const start = new Date(ticket.CreatedAt);
         const isClosed = ticket.Estado === 'Cerrado' || ticket.Estado === 'Resuelto';
@@ -600,6 +618,23 @@ const Dashboard = ({ user, onLogout }) => {
                                         </div>
                                     </div>
                                 </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <UltimaPqrsCard
+                                    titulo="PQRS Externas"
+                                    icon={Building2}
+                                    acento="primary"
+                                    dato={ultimaPorTipo.Externa}
+                                    onClick={id => setSelectedTicketId(id)}
+                                />
+                                <UltimaPqrsCard
+                                    titulo="PQRS Internas"
+                                    icon={Factory}
+                                    acento="secondary"
+                                    dato={ultimaPorTipo.Interna}
+                                    onClick={id => setSelectedTicketId(id)}
+                                />
                             </div>
 
                             <MonthlyTrendChart data={trendData} />
@@ -1052,6 +1087,65 @@ const Dashboard = ({ user, onLogout }) => {
                 />
             )}
             <BottomNav navItems={navItems} activeTab={activeTab} setActiveTab={setActiveTab} />
+        </div>
+    );
+};
+
+// Ultima PQRS registrada de un tipo y cuantos dias han pasado desde entonces.
+const UltimaPqrsCard = ({ titulo, icon, acento, dato, onClick }) => {
+    // Igual que EstadoBreakdownCard: el componente se asigna a una variable en
+    // mayuscula, que es lo que la regla no-unused-vars del proyecto reconoce.
+    const Icon = icon;
+    const color = acento === 'primary' ? 'text-primary' : 'text-secondary';
+    const fondo = acento === 'primary' ? 'bg-primary/10' : 'bg-secondary/10';
+
+    // El numero cambia de color cuando lleva mucho sin reclamos: es una buena
+    // noticia, y conviene que se lea distinto de un dato cualquiera.
+    const tono = !dato ? 'text-textDim'
+        : dato.dias >= 30 ? 'text-emerald-400'
+            : dato.dias >= 8 ? 'text-sky-400'
+                : 'text-white';
+
+    return (
+        <div className="glass-card rounded-2xl p-5">
+            <h3 className="text-[10px] font-bold text-textDim uppercase tracking-widest flex items-center gap-2 mb-4">
+                <span className={`w-6 h-6 rounded-lg ${fondo} flex items-center justify-center`}>
+                    <Icon className={`w-3.5 h-3.5 ${color}`} />
+                </span>
+                {titulo}
+            </h3>
+
+            {!dato ? (
+                <p className="text-sm text-textDim italic">Aun no hay PQRS registradas</p>
+            ) : (
+                <div className="flex items-end justify-between gap-4">
+                    <div className="min-w-0">
+                        <p className="text-[10px] text-textDim uppercase tracking-widest mb-1">Ultima registrada</p>
+                        <p className="text-lg font-bold text-white tabular-nums">
+                            {new Date(dato.ticket.CreatedAt).toLocaleDateString('es-CO', {
+                                day: '2-digit', month: 'long', year: 'numeric',
+                            })}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => onClick?.(dato.ticket.Id)}
+                            className="mt-1 flex items-baseline gap-1.5 text-left group min-w-0"
+                        >
+                            <span className={`text-[11px] font-mono font-bold ${color}`}>{ticketCode(dato.ticket)}</span>
+                            <span className="text-[11px] text-textDim truncate group-hover:text-textMuted transition-colors">
+                                {dato.ticket.Titulo}
+                            </span>
+                        </button>
+                    </div>
+
+                    <div className="text-right flex-shrink-0">
+                        <p className={`text-4xl font-extrabold tabular-nums leading-none ${tono}`}>{dato.dias}</p>
+                        <p className="text-[10px] text-textDim uppercase tracking-widest mt-1">
+                            {dato.dias === 1 ? 'dia' : 'dias'} sin PQRS
+                        </p>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
