@@ -1141,7 +1141,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                                             <button
                                                 type="button"
                                                 onClick={() => { setShowPlanesList(false); onClose(); onGestionarPlan(p.Id); }}
-                                                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-white/5 hover:bg-primary/15 border border-white/10 hover:border-primary/30 text-textMuted hover:text-primary rounded-xl text-xs font-semibold transition-colors"
+                                                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-gradient-to-r from-secondary to-secondary-dark hover:shadow-glow-orange text-white rounded-xl text-xs font-bold transition-all"
                                             >
                                                 <Settings2 className="w-3.5 h-3.5" /> Gestionar y dar seguimiento
                                             </button>

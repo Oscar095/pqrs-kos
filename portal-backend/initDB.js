@@ -647,6 +647,22 @@ export const initTables = async () => {
         CREATE UNIQUE INDEX UX_CartasRespuesta_TicketId ON PQRS_CartasRespuesta (TicketId);
     `);
 
+    // Evidencias del seguimiento a un plan de accion: imagenes o archivos que
+    // respaldan lo que se anota en las observaciones.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_PlanesAccionAdjuntos' AND xtype='U')
+      CREATE TABLE PQRS_PlanesAccionAdjuntos (
+        Id               INT PRIMARY KEY IDENTITY(1,1),
+        PlanAccionId     INT NOT NULL FOREIGN KEY REFERENCES PQRS_PlanesAccion(Id),
+        UploadedByUserId INT FOREIGN KEY REFERENCES PQRS_Users(Id),
+        FileName         NVARCHAR(255),
+        StoredName       NVARCHAR(255),
+        MimeType         NVARCHAR(100),
+        FileSize         INT,
+        CreatedAt        DATETIME DEFAULT GETDATE()
+      );
+    `);
+
     console.log('Database schema initialization complete.');
 };
 

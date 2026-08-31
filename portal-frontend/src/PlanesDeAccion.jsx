@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Plus, X, Save, Search, Pencil, Trash2, ChevronDown, ClipboardList, Eye, Calendar, SlidersHorizontal } from 'lucide-react';
+import { Plus, X, Save, Search, Pencil, Trash2, ChevronDown, ClipboardList, Eye, Calendar, SlidersHorizontal, Paperclip, Download, FileText, Image as ImageIcon, Loader2 } from 'lucide-react';
 
 const API = '/api';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -24,6 +24,153 @@ const estadoFila = (estado) => ({
     'Vencido': 'bg-slaDanger/[0.07] hover:bg-slaDanger/[0.12]',
 }[estado] || 'hover:bg-white/[0.03]');
 
+const esImagen = (mime) => mime && mime.startsWith('image/');
+
+// Evidencias que respaldan las observaciones del seguimiento: imagenes con
+// vista previa y documentos con descarga.
+const EvidenciasPlan = ({ planId, adjuntos, canEdit, user, onCambio }) => {
+    const [urls, setUrls] = useState({});
+    const [subiendo, setSubiendo] = useState(false);
+    const [error, setError] = useState('');
+    const fileRef = useRef(null);
+
+    // Las miniaturas necesitan un enlace temporal por cada imagen
+    useEffect(() => {
+        let vivo = true;
+        adjuntos.filter(a => esImagen(a.MimeType)).forEach(a => {
+            if (urls[a.Id]) return;
+            axios.get(`${API}/planes-accion/adjuntos/${a.Id}/url`, { headers: authHeaders() })
+                .then(r => { if (vivo) setUrls(prev => ({ ...prev, [a.Id]: r.data.url })); })
+                .catch(() => { /* una miniatura ilegible no rompe la vista */ });
+        });
+        return () => { vivo = false; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [adjuntos]);
+
+    const subir = async (e) => {
+        const files = Array.from(e.target.files || []);
+        e.target.value = '';
+        if (!files.length) return;
+
+        setError('');
+        setSubiendo(true);
+        try {
+            const fd = new FormData();
+            files.forEach(f => fd.append('archivos', f));
+            const r = await axios.post(`${API}/planes-accion/${planId}/adjuntos`, fd, { headers: authHeaders() });
+            onCambio?.(r.data.adjuntos || []);
+        } catch (err) {
+            setError(err.response?.data?.message || 'No se pudo subir la evidencia');
+        } finally {
+            setSubiendo(false);
+        }
+    };
+
+    const descargar = async (adjunto) => {
+        try {
+            const r = await axios.get(`${API}/planes-accion/adjuntos/${adjunto.Id}/url`, { headers: authHeaders() });
+            const a = document.createElement('a');
+            a.href = r.data.url;
+            a.download = r.data.fileName;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.click();
+        } catch { setError('No se pudo descargar el archivo'); }
+    };
+
+    const eliminar = async (adjunto) => {
+        if (!window.confirm(`Se eliminara "${adjunto.FileName}". \u00bfContinuar?`)) return;
+        try {
+            await axios.delete(`${API}/planes-accion/adjuntos/${adjunto.Id}`, { headers: authHeaders() });
+            onCambio?.(adjuntos.filter(a => a.Id !== adjunto.Id));
+        } catch (err) {
+            setError(err.response?.data?.message || 'No se pudo eliminar la evidencia');
+        }
+    };
+
+    const imagenes = adjuntos.filter(a => esImagen(a.MimeType));
+    const archivos = adjuntos.filter(a => !esImagen(a.MimeType));
+
+    return (
+        <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold flex items-center gap-1.5">
+                    <Paperclip className="w-3 h-3" /> Evidencias ({adjuntos.length})
+                </span>
+                {canEdit && (
+                    <button type="button" onClick={() => fileRef.current?.click()} disabled={subiendo}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-40">
+                        {subiendo ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
+                        Subir evidencia
+                    </button>
+                )}
+            </div>
+
+            {error && (
+                <p className="text-[11px] text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5">{error}</p>
+            )}
+
+            {adjuntos.length === 0 ? (
+                <p className="text-xs text-textDim italic">Sin evidencias adjuntas</p>
+            ) : (
+                <>
+                    {imagenes.length > 0 && (
+                        <div className="grid grid-cols-3 gap-2">
+                            {imagenes.map(a => (
+                                <div key={a.Id} className="group relative aspect-video rounded-lg overflow-hidden border border-white/10 bg-white/5">
+                                    {urls[a.Id] ? (
+                                        <button type="button" onClick={() => window.open(urls[a.Id], '_blank', 'noopener')}
+                                            className="w-full h-full" title={a.FileName}>
+                                            <img src={urls[a.Id]} alt={a.FileName} className="w-full h-full object-cover" />
+                                        </button>
+                                    ) : (
+                                        <div className="flex items-center justify-center h-full">
+                                            <ImageIcon className="w-4 h-4 text-textDim" />
+                                        </div>
+                                    )}
+                                    {(canEdit && (a.UploadedByUserId === user?.id || user?.roleId === 1)) && (
+                                        <button type="button" onClick={() => eliminar(a)}
+                                            className="absolute top-1 right-1 p-1 bg-black/60 hover:bg-red-500/80 text-white/70 hover:text-white rounded-md transition-colors opacity-0 group-hover:opacity-100"
+                                            title="Eliminar">
+                                            <Trash2 className="w-2.5 h-2.5" />
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {archivos.map(a => (
+                        <div key={a.Id} className="flex items-center gap-2 px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg">
+                            <FileText className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                            <div className="min-w-0 flex-1">
+                                <p className="text-[11px] text-textMuted break-words">{a.FileName}</p>
+                                <p className="text-[9px] text-textDim">
+                                    {a.FileSize ? `${Math.round(a.FileSize / 1024)} KB` : ''}
+                                    {a.UploadedByName ? ` \u00b7 ${a.UploadedByName}` : ''}
+                                </p>
+                            </div>
+                            <button type="button" onClick={() => descargar(a)}
+                                className="p-1.5 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Descargar">
+                                <Download className="w-3.5 h-3.5" />
+                            </button>
+                            {(canEdit && (a.UploadedByUserId === user?.id || user?.roleId === 1)) && (
+                                <button type="button" onClick={() => eliminar(a)}
+                                    className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors" title="Eliminar">
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                            )}
+                        </div>
+                    ))}
+                </>
+            )}
+
+            <input ref={fileRef} type="file" multiple className="hidden" onChange={subir}
+                accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt" />
+        </div>
+    );
+};
+
 const PlanesDeAccion = ({ user, planInicial = null, onPlanInicialAbierto }) => {
     const [planes, setPlanes] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -36,6 +183,7 @@ const PlanesDeAccion = ({ user, planInicial = null, onPlanInicialAbierto }) => {
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [detailData, setDetailData] = useState(null);
+    const [adjuntosEdicion, setAdjuntosEdicion] = useState([]);
     const [saving, setSaving] = useState(false);
 
     const [tickets, setTickets] = useState([]);
@@ -96,6 +244,10 @@ const PlanesDeAccion = ({ user, planInicial = null, onPlanInicialAbierto }) => {
 
     const openEdit = (row) => {
         setEditingId(row.Id);
+        setAdjuntosEdicion([]);
+        axios.get(`${API}/planes-accion/${row.Id}`, { headers: authHeaders() })
+            .then(r => setAdjuntosEdicion(r.data.adjuntos || []))
+            .catch(() => setAdjuntosEdicion([]));
         setForm({
             TicketId: row.TicketId,
             Que: row.Que || '',
@@ -439,9 +591,27 @@ const PlanesDeAccion = ({ user, planInicial = null, onPlanInicialAbierto }) => {
                             <div>
                                 <label className="block text-sm font-semibold text-textMuted mb-1.5">Observaciones</label>
                                 <textarea value={form.Observaciones} onChange={e => setForm(p => ({ ...p, Observaciones: e.target.value }))}
-                                    rows={2} placeholder="Observaciones adicionales..."
-                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder:text-textDim resize-none" />
+                                    rows={3} placeholder="Observaciones adicionales..."
+                                    className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white text-sm placeholder:text-textDim resize-y" />
                             </div>
+
+                            {/* Las evidencias cuelgan del plan, asi que solo se pueden
+                                adjuntar sobre uno ya creado. */}
+                            {editingId ? (
+                                <div className="glass border border-white/5 p-4 rounded-xl">
+                                    <EvidenciasPlan
+                                        planId={editingId}
+                                        adjuntos={adjuntosEdicion}
+                                        canEdit={canEdit}
+                                        user={user}
+                                        onCambio={setAdjuntosEdicion}
+                                    />
+                                </div>
+                            ) : (
+                                <p className="text-[11px] text-textDim italic">
+                                    Podras adjuntar evidencias despues de guardar el plan.
+                                </p>
+                            )}
                         </div>
                         <div className="flex gap-3 px-6 py-4 border-t border-white/5 flex-shrink-0">
                             <button onClick={() => setShowModal(false)}
@@ -513,12 +683,22 @@ const PlanesDeAccion = ({ user, planInicial = null, onPlanInicialAbierto }) => {
                                 <p className="text-sm text-textMuted mt-1 whitespace-pre-wrap">{detailData.Que}</p>
                             </div>
 
-                            {detailData.Observaciones && (
-                                <div className="mb-4">
-                                    <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Observaciones</span>
-                                    <p className="text-sm text-textMuted mt-1 whitespace-pre-wrap">{detailData.Observaciones}</p>
-                                </div>
-                            )}
+                            <div className="mb-4">
+                                <span className="text-[11px] text-textDim uppercase tracking-widest font-bold">Observaciones</span>
+                                <p className="text-sm text-textMuted mt-1 whitespace-pre-wrap">
+                                    {detailData.Observaciones || <span className="text-textDim italic">Sin observaciones</span>}
+                                </p>
+                            </div>
+
+                            <div className="glass border border-white/5 p-4 rounded-xl mb-4">
+                                <EvidenciasPlan
+                                    planId={detailData.Id}
+                                    adjuntos={detailData.adjuntos || []}
+                                    canEdit={canEdit}
+                                    user={user}
+                                    onCambio={(adjuntos) => setDetailData(d => ({ ...d, adjuntos }))}
+                                />
+                            </div>
 
                             <div className="text-xs text-textDim">
                                 Creado por {detailData.CreatedByName} el {new Date(detailData.CreatedAt).toLocaleDateString()}

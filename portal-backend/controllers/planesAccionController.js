@@ -1,4 +1,31 @@
 import { sql, connectDB } from '../config/db.js';
+import { BlobServiceClient, BlobSASPermissions } from '@azure/storage-blob';
+import crypto from 'crypto';
+import dotenv from 'dotenv';
+dotenv.config();
+
+const getBlobContainerClient = () => {
+    const blobServiceClient = BlobServiceClient.fromConnectionString(
+        process.env.AZURE_STORAGE_CONNECTION_STRING
+    );
+    return blobServiceClient.getContainerClient(
+        process.env.AZURE_PQRS_CONTAINER || 'pqrs-attachments'
+    );
+};
+
+const cargarAdjuntos = async (pool, planId) => {
+    const r = await pool.request()
+        .input('Id', sql.Int, planId)
+        .query(`
+            SELECT a.Id, a.FileName, a.MimeType, a.FileSize, a.CreatedAt,
+                   a.UploadedByUserId, u.Name AS UploadedByName
+            FROM PQRS_PlanesAccionAdjuntos a
+            LEFT JOIN PQRS_Users u ON a.UploadedByUserId = u.Id
+            WHERE a.PlanAccionId = @Id
+            ORDER BY a.CreatedAt ASC
+        `);
+    return r.recordset;
+};
 
 export const getPlanes = async (req, res) => {
     try {
@@ -83,7 +110,10 @@ export const getPlanById = async (req, res) => {
                 WHERE pa.Id = @Id AND pa.IsActive = 1
             `);
         if (!result.recordset.length) return res.status(404).json({ message: 'Plan no encontrado' });
-        res.json(result.recordset[0]);
+
+        const plan = result.recordset[0];
+        plan.adjuntos = await cargarAdjuntos(pool, plan.Id);
+        res.json(plan);
     } catch (error) {
         console.error('getPlanById error:', error);
         res.status(500).json({ message: 'Error al obtener plan' });
@@ -152,5 +182,108 @@ export const deletePlan = async (req, res) => {
     } catch (error) {
         console.error('deletePlan error:', error);
         res.status(500).json({ message: 'Error al eliminar plan' });
+    }
+};
+
+
+// ── Evidencias del plan de accion ────────────────────────────────────────────
+
+// POST /api/planes-accion/:id/adjuntos
+export const subirAdjuntos = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).json({ message: 'No se recibio ningun archivo' });
+        }
+
+        const pool = await connectDB();
+        const existe = await pool.request()
+            .input('Id', sql.Int, id)
+            .query('SELECT Id FROM PQRS_PlanesAccion WHERE Id = @Id AND IsActive = 1');
+        if (!existe.recordset.length) return res.status(404).json({ message: 'Plan no encontrado' });
+
+        const containerClient = getBlobContainerClient();
+        await containerClient.createIfNotExists({ access: 'blob' });
+
+        for (const file of req.files) {
+            const storedName = `planes/${id}/${crypto.randomUUID()}-${file.originalname}`;
+            await containerClient.getBlockBlobClient(storedName).uploadData(file.buffer, {
+                blobHTTPHeaders: { blobContentType: file.mimetype }
+            });
+
+            await pool.request()
+                .input('PlanAccionId', sql.Int, id)
+                .input('UploadedByUserId', sql.Int, req.user.userId)
+                .input('FileName', sql.NVarChar, file.originalname)
+                .input('StoredName', sql.NVarChar, storedName)
+                .input('MimeType', sql.NVarChar, file.mimetype)
+                .input('FileSize', sql.Int, file.size)
+                .query(`INSERT INTO PQRS_PlanesAccionAdjuntos
+                            (PlanAccionId, UploadedByUserId, FileName, StoredName, MimeType, FileSize)
+                        VALUES (@PlanAccionId, @UploadedByUserId, @FileName, @StoredName, @MimeType, @FileSize)`);
+        }
+
+        res.json({ message: 'Evidencia cargada', adjuntos: await cargarAdjuntos(pool, id) });
+    } catch (error) {
+        console.error('subirAdjuntos error:', error);
+        res.status(500).json({ message: 'Error al subir la evidencia' });
+    }
+};
+
+// GET /api/planes-accion/adjuntos/:adjuntoId/url
+export const getAdjuntoUrl = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const r = await pool.request()
+            .input('Id', sql.Int, req.params.adjuntoId)
+            .query('SELECT StoredName, FileName, MimeType FROM PQRS_PlanesAccionAdjuntos WHERE Id = @Id');
+
+        if (!r.recordset.length) return res.status(404).json({ message: 'Adjunto no encontrado' });
+        const { StoredName, FileName, MimeType } = r.recordset[0];
+
+        const expiresOn = new Date();
+        expiresOn.setMinutes(expiresOn.getMinutes() + (parseInt(process.env.AZURE_SAS_EXPIRY_MIN) || 15));
+
+        const sasUrl = await getBlobContainerClient()
+            .getBlockBlobClient(StoredName)
+            .generateSasUrl({ permissions: BlobSASPermissions.parse('r'), expiresOn });
+
+        res.json({ url: sasUrl, fileName: FileName, mimeType: MimeType });
+    } catch (error) {
+        console.error('getAdjuntoUrl error:', error);
+        res.status(500).json({ message: 'Error al generar el enlace' });
+    }
+};
+
+// DELETE /api/planes-accion/adjuntos/:adjuntoId
+// Solo quien lo subio o un Admin; el archivo se borra tambien del contenedor.
+export const eliminarAdjunto = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const r = await pool.request()
+            .input('Id', sql.Int, req.params.adjuntoId)
+            .query('SELECT StoredName, UploadedByUserId FROM PQRS_PlanesAccionAdjuntos WHERE Id = @Id');
+
+        if (!r.recordset.length) return res.status(404).json({ message: 'Adjunto no encontrado' });
+        const adjunto = r.recordset[0];
+
+        if (adjunto.UploadedByUserId !== req.user.userId && req.user.roleId !== 1) {
+            return res.status(403).json({ message: 'Solo quien la subio puede eliminar esta evidencia' });
+        }
+
+        try {
+            await getBlobContainerClient().getBlockBlobClient(adjunto.StoredName).deleteIfExists();
+        } catch (e) {
+            console.error('No se pudo borrar el blob:', e.message);
+        }
+
+        await pool.request()
+            .input('Id', sql.Int, req.params.adjuntoId)
+            .query('DELETE FROM PQRS_PlanesAccionAdjuntos WHERE Id = @Id');
+
+        res.json({ message: 'Evidencia eliminada' });
+    } catch (error) {
+        console.error('eliminarAdjunto error:', error);
+        res.status(500).json({ message: 'Error al eliminar la evidencia' });
     }
 };
