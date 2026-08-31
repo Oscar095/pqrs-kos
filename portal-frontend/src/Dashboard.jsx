@@ -33,6 +33,10 @@ const vizFold = (s) => (s || '')
     .replace(/\s+/g, ' ')
     .trim();
 
+// Secciones ocultas del menu por ahora. El codigo, los permisos y los datos
+// siguen intactos: para volver a mostrarlas basta con vaciar esta lista.
+const MODULOS_OCULTOS = ['base_capa', 'evidencias'];
+
 // Porciones con color propio en la torta de motivos; el resto va a "Otros"
 const MAX_PORCIONES = 6;
 
@@ -46,7 +50,6 @@ const Dashboard = ({ user, onLogout }) => {
         if (mods.includes('configuracion')) return 'configuracion';
         if (mods.includes('analisis')) return 'analisis';
         if (mods.includes('aprobaciones')) return 'aprobaciones';
-        if (mods.includes('evidencias')) return 'evidencias';
         return 'dashboard';
     });
     const [tickets, setTickets] = useState([]);
@@ -396,7 +399,7 @@ const Dashboard = ({ user, onLogout }) => {
         hasModule('aprobaciones') && { id: 'aprobaciones', label: 'Aprobaciones', icon: ShieldCheck },
         hasModule('evidencias') && { id: 'evidencias', label: 'Registros y Evidencias', icon: FileImage },
         hasModule('base_capa') && { id: 'base_capa', label: 'Base Capa', icon: Layers },
-    ].filter(Boolean);
+    ].filter(item => item && !MODULOS_OCULTOS.includes(item.id));
 
     const tabLabel = {
         dashboard: 'Vision General', externas: 'PQRS Externas', internas: 'PQRS Internas',
