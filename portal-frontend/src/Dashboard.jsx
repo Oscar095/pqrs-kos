@@ -1118,33 +1118,43 @@ const UltimaPqrsCard = ({ titulo, icon, acento, dato, onClick }) => {
             {!dato ? (
                 <p className="text-sm text-textDim italic">Aun no hay PQRS registradas</p>
             ) : (
-                <div className="flex items-end justify-between gap-4">
-                    <div className="min-w-0">
-                        <p className="text-[10px] text-textDim uppercase tracking-widest mb-1">Ultima registrada</p>
-                        <p className="text-lg font-bold text-white tabular-nums">
-                            {new Date(dato.ticket.CreatedAt).toLocaleDateString('es-CO', {
-                                day: '2-digit', month: 'long', year: 'numeric',
-                            })}
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => onClick?.(dato.ticket.Id)}
-                            className="mt-1 flex items-baseline gap-1.5 text-left group min-w-0"
-                        >
-                            <span className={`text-[11px] font-mono font-bold ${color}`}>{ticketCode(dato.ticket)}</span>
-                            <span className="text-[11px] text-textDim truncate group-hover:text-textMuted transition-colors">
-                                {dato.ticket.Titulo}
-                            </span>
-                        </button>
+                <>
+                    {/* La fecha y el contador comparten fila; el ticket va en una
+                        linea propia debajo. Con los tres en la misma fila, un
+                        titulo largo terminaba encima del numero. */}
+                    <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-textMuted uppercase tracking-[0.15em] mb-1.5">
+                                Ultima registrada
+                            </p>
+                            <p className="text-lg font-bold text-white leading-tight">
+                                {new Date(dato.ticket.CreatedAt).toLocaleDateString('es-CO', {
+                                    day: '2-digit', month: 'long', year: 'numeric',
+                                })}
+                            </p>
+                        </div>
+
+                        <div className="text-right flex-shrink-0">
+                            <p className={`text-4xl font-extrabold tabular-nums leading-none ${tono}`}>{dato.dias}</p>
+                            <p className="text-[11px] font-bold text-textMuted uppercase tracking-[0.15em] mt-1.5">
+                                {dato.dias === 1 ? 'dia' : 'dias'} sin PQRS
+                            </p>
+                        </div>
                     </div>
 
-                    <div className="text-right flex-shrink-0">
-                        <p className={`text-4xl font-extrabold tabular-nums leading-none ${tono}`}>{dato.dias}</p>
-                        <p className="text-[10px] text-textDim uppercase tracking-widest mt-1">
-                            {dato.dias === 1 ? 'dia' : 'dias'} sin PQRS
-                        </p>
-                    </div>
-                </div>
+                    <button
+                        type="button"
+                        onClick={() => onClick?.(dato.ticket.Id)}
+                        className="mt-4 pt-3 border-t border-white/5 w-full flex items-baseline gap-2 text-left group"
+                    >
+                        <span className={`text-[11px] font-mono font-bold flex-shrink-0 whitespace-nowrap ${color}`}>
+                            {ticketCode(dato.ticket)}
+                        </span>
+                        <span className="text-[11px] text-textDim truncate group-hover:text-white transition-colors">
+                            {dato.ticket.Titulo}
+                        </span>
+                    </button>
+                </>
             )}
         </div>
     );
