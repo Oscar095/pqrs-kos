@@ -4,8 +4,30 @@ import { CacheStore } from '../utils/cache.js';
 import { connectDB, sql } from '../config/db.js';
 
 const router = express.Router();
-// Configurable para poder apuntar a la API en local mientras se prueba.
-const OPS_BASE = process.env.SIESA_API_URL || 'https://apisiesa.azurewebsites.net';
+
+const SIESA_PUBLICA = 'https://apisiesa.azurewebsites.net';
+
+// SIESA_API_URL existe para apuntar a la API en local mientras se prueba. Pero
+// si ese valor de pruebas queda guardado en el servidor, apunta a un localhost
+// donde no hay nada escuchando y TODA consulta a SIESA falla en silencio: fue
+// justo lo que paso, con SIESA_API_URL=http://localhost:8000 en Azure. Fuera
+// del entorno local se ignora cualquier direccion local.
+const resolverBaseSiesa = () => {
+    const configurada = process.env.SIESA_API_URL?.trim();
+    if (!configurada) return SIESA_PUBLICA;
+
+    const esLocal = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(configurada);
+    if (esLocal && process.env.NODE_ENV === 'production') {
+        console.warn(
+            `[siesa] SIESA_API_URL apunta a ${configurada} en produccion; se ignora y se usa ${SIESA_PUBLICA}. ` +
+            'Conviene borrar esa variable en la configuracion del App Service.'
+        );
+        return SIESA_PUBLICA;
+    }
+    return configurada;
+};
+
+const OPS_BASE = resolverBaseSiesa();
 const SIESA_BASE = `${OPS_BASE}/facturas-pqrs`;
 
 // La consulta de facturas pesa ~15 MB en frio y tarda unos 10 s en SIESA, asi
