@@ -432,7 +432,13 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                             required
                                             loading={loadingRazones}
                                             loadingText="Cargando razones sociales..."
+                                            allowCustom
+                                            customLabel="Agregar cliente"
                                         />
+                                        <p className="mt-1.5 text-[11px] text-textDim">
+                                            Si el cliente no aparece, escribe su razon social y elige
+                                            &quot;Agregar cliente&quot;.
+                                        </p>
                                         {errorRazones && !loadingRazones && (
                                             <p className="mt-1.5 text-xs text-red-400" title={errorRazones.detalle}>
                                                 {errorRazones.texto}
