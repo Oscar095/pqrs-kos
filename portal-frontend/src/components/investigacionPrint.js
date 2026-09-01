@@ -214,8 +214,9 @@ export const construirInvestigacionHTML = ({ ticket, form, acciones = [], eficac
   ${dato('Tipo de accion', form.TipoAccion)}
   ${dato(esInterna ? 'Responsable' : 'Cliente', form.ClienteNombre)}
   ${dato('Tipo de defecto', form.TipoDefecto)}
-  ${dato('Proceso(s) involucrado(s)', form.ProcesosInvolucrados)}
-  ${esInterna ? dato('Area que detecta', form.Area) : ''}
+  ${esInterna
+        ? dato('Area que detecta', form.Area)
+        : dato('Proceso(s) involucrado(s)', form.ProcesosInvolucrados)}
   ${dato('Reporta', form.ReportadoPor)}
   ${dato('Fecha de respuesta', fecha(form.FechaRespuesta))}
   ${dato('Elaborado por', form.ElaboradoPor)}

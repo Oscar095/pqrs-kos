@@ -128,7 +128,7 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
         Fuente: ticket.Tipo === 'Externa' ? 'Quejas y Reclamos Cliente' : 'Quejas y Reclamos interna',
         TipoDefecto: ticket.MotivoDetalleNombre || '',
         TipoAccion: 'Acción correctiva',
-        ProcesosInvolucrados: ticket.AreaDetecta || '',
+        ProcesosInvolucrados: ticket.Tipo === 'Interna' ? '' : (ticket.AreaDetecta || ''),
         Area: ticket.AreaDetecta || '',
         ReportadoPor: ticket.CreatedByName || '',
         FechaRespuesta: '',
@@ -435,10 +435,12 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
                                     {TIPOS_ACCION.map(t => <option key={t} value={t} style={{ background: '#0f1923' }}>{t}</option>)}
                                 </select>
                             </div>
-                            <div>
-                                <label className={labelCls}>Proceso(s) involucrado(s)</label>
-                                <input type="text" value={form.ProcesosInvolucrados} onChange={set('ProcesosInvolucrados')} disabled={bloqueado} className={inputCls} />
-                            </div>
+                            {!esInterna && (
+                                <div>
+                                    <label className={labelCls}>Proceso(s) involucrado(s)</label>
+                                    <input type="text" value={form.ProcesosInvolucrados} onChange={set('ProcesosInvolucrados')} disabled={bloqueado} className={inputCls} />
+                                </div>
+                            )}
                             {esInterna && (
                                 <div>
                                     <label className={labelCls}>Area que detecta</label>
