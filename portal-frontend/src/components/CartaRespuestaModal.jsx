@@ -73,7 +73,7 @@ const CartaRespuestaModal = ({ ticket, user, firma, onClose, onSaved }) => {
 
     return (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
-            <div className="glass-card border border-white/10 rounded-2xl w-full max-w-3xl max-h-[95vh] flex flex-col">
+            <div className="modal-sheet glass-card border border-white/10 rounded-2xl w-full max-w-3xl max-h-[95vh] flex flex-col">
 
                 <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-white/5">
                     <div className="min-w-0">

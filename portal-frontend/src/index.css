@@ -444,3 +444,24 @@ input:focus, select:focus, textarea:focus {
 .popover-solid { background: #0f1923; }
 .light .dark-field-bg,
 .light .popover-solid { background: #ffffff; }
+
+/* ── Modales en movil y tablet ────────────────────────────────────────────────
+   La barra de navegacion inferior es fija (56px, visible por debajo de 1024px)
+   y quedaba encima del pie del modal: el boton Guardar desaparecia y se perdia
+   lo diligenciado. El modal se limita a la pantalla MENOS esa barra y menos el
+   borde seguro del dispositivo, de modo que el pie siempre quede a la vista. */
+@media (max-width: 1023px) {
+  .modal-sheet {
+    max-height: calc(90dvh - 56px);
+  }
+}
+
+@media (max-width: 639px) {
+  .modal-sheet {
+    height: calc(100dvh - 56px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 56px - env(safe-area-inset-bottom, 0px));
+    /* Con la altura reducida no sobra espacio libre, asi que el centrado del
+       contenedor deja el modal justo encima de la barra. */
+    margin-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+}

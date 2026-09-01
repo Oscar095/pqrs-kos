@@ -311,7 +311,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
-            <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-4xl h-[100dvh] sm:h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="modal-sheet glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-4xl h-[100dvh] sm:h-[90vh] flex flex-col overflow-hidden shadow-2xl">
 
                 {/* Header */}
                 <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-white/5 flex justify-between items-start gap-2">
@@ -839,7 +839,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
             {/* Modal Editar Información PQRS */}
             {showEditModal && (
                 <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4" onClick={handleCloseEditModal}>
-                    <div className="glass border border-white/10 rounded-2xl w-full max-w-lg max-h-[95vh] flex flex-col" onClick={e => e.stopPropagation()}>
+                    <div className="modal-sheet glass border border-white/10 rounded-2xl w-full max-w-lg max-h-[95vh] flex flex-col" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between p-4 border-b border-white/5 flex-shrink-0">
                             <h3 className="text-base font-bold text-white flex items-center gap-2">
                                 <Pencil className="w-4 h-4 text-primary" /> Editar Información PQRS
@@ -998,7 +998,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
             {/* Modal Crear Plan de Acción */}
             {showPlanModal && (
                 <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4" onClick={() => setShowPlanModal(false)}>
-                    <div className="glass border border-white/10 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+                    <div className="modal-sheet glass border border-white/10 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between p-4 border-b border-white/5">
                             <h3 className="text-base font-bold text-white flex items-center gap-2">
                                 <ClipboardList className="w-4 h-4 text-primary" /> Crear Plan de Acción
@@ -1066,7 +1066,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
             {/* Modal Lista de Planes de Acción */}
             {showPlanesList && (
                 <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4" onClick={() => setShowPlanesList(false)}>
-                    <div className="glass border border-white/10 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
+                    <div className="modal-sheet glass border border-white/10 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between p-4 border-b border-white/5">
                             <h3 className="text-base font-bold text-white flex items-center gap-2">
                                 <ClipboardList className="w-4 h-4 text-primary" /> Planes de Acción ({planes.length})

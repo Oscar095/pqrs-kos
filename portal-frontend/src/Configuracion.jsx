@@ -109,7 +109,7 @@ const CrudTable = ({ title, icon: Icon, columns, rows, onAdd, onEdit, onDelete, 
 // ── Modal Form ────────────────────────────────────────────────────────────────
 const Modal = ({ title, fields, values, onChange, onSave, onClose, saving }) => (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4">
-        <div className="glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl">
+        <div className="modal-sheet glass-card border border-white/10 rounded-none sm:rounded-[20px] w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[90vh] flex flex-col shadow-2xl">
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
                 <h3 className="font-bold text-white text-lg">{title}</h3>
                 <button onClick={onClose} className="p-1.5 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-xl transition-colors">

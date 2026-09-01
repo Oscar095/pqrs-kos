@@ -699,7 +699,7 @@ const BaseCapa = ({ user }) => {
             {/* Modal Crear/Editar */}
             {showModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowModal(false)}>
-                    <div className="glass-card rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+                    <div className="modal-sheet glass-card rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
                         <div className="sticky top-0 bg-[#0f1a24]/80 backdrop-blur-md p-5 border-b border-white/8 flex items-center justify-between">
                             <h2 className="text-base font-bold text-white flex items-center gap-2">
                                 <Layers className="w-5 h-5 text-primary" />

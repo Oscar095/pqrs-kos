@@ -362,7 +362,7 @@ const InvestigacionModal = ({ ticket, user, attachments = [], attachmentUrls = {
 
     return (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
-            <div className="glass-card border border-white/10 rounded-2xl w-full max-w-4xl max-h-[95vh] flex flex-col">
+            <div className="modal-sheet glass-card border border-white/10 rounded-2xl w-full max-w-4xl max-h-[95vh] flex flex-col">
 
                 {/* Encabezado */}
                 <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-white/5">
