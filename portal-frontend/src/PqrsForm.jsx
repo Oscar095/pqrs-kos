@@ -446,8 +446,9 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                         {origenRazones === 'historial-portal' ? (
                                             <div className="mt-1.5 flex items-start gap-2 px-2.5 py-2 rounded-lg bg-slaWarning/10 border border-slaWarning/20">
                                                 <p className="text-[11px] text-slaWarning flex-1">
-                                                    SIESA no respondio: estas viendo solo los clientes con PQRS
-                                                    previas en el portal ({razonesSociales.length}), no el listado completo.
+                                                    SIESA no respondio y el portal aun no tiene copia del listado:
+                                                    estas viendo solo los {razonesSociales.length} clientes con PQRS
+                                                    previas, no el listado completo.
                                                 </p>
                                                 <button type="button" onClick={() => cargarRazones(true)}
                                                     className="text-[11px] font-bold text-slaWarning underline flex-shrink-0">
@@ -457,6 +458,9 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                         ) : (
                                             <div className="mt-1.5 flex items-center justify-between gap-2">
                                                 <p className="text-[11px] text-textDim">
+                                                    {origenRazones === 'siesa-guardado' && (
+                                                        <span className="text-sky-400">Listado guardado (SIESA no respondio ahora). </span>
+                                                    )}
                                                     Si el cliente no aparece, escribe su razon social y elige
                                                     &quot;Agregar cliente&quot;.
                                                 </p>

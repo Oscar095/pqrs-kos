@@ -1,7 +1,7 @@
 import express from 'express';
 import { verifyToken } from '../middleware/auth.js';
 import { CacheStore } from '../utils/cache.js';
-import { connectDB } from '../config/db.js';
+import { connectDB, sql } from '../config/db.js';
 
 const router = express.Router();
 // Configurable para poder apuntar a la API en local mientras se prueba.
@@ -81,59 +81,157 @@ function facturasUnicas(filas) {
         .sort((a, b) => String(b.Fecha).localeCompare(String(a.Fecha)));
 }
 
+// Ultimo intento contra SIESA, para poder diagnosticar sin entrar al servidor
+const estadoSiesa = { ultimoIntento: null, ok: null, error: null, total: null };
+
+// Guarda el listado completo. Se reemplaza entero: si un cliente desaparece de
+// SIESA, tampoco debe seguir ofreciendose aqui.
+async function guardarClientes(lista) {
+    const pool = await connectDB();
+
+    // Se limpian duplicados y espacios antes de guardar
+    const nombres = [...new Set(
+        lista.map(n => String(n || '').trim()).filter(Boolean)
+    )];
+    if (!nombres.length) return;
+
+    const transaccion = pool.transaction();
+    await transaccion.begin();
+    try {
+        await transaccion.request().query('DELETE FROM PQRS_ClientesSiesa');
+
+        // Por lotes: un INSERT por nombre serian mil viajes, y uno solo con mil
+        // parametros supera el limite de SQL Server (2100).
+        const LOTE = 400;
+        for (let i = 0; i < nombres.length; i += LOTE) {
+            const trozo = nombres.slice(i, i + LOTE);
+            const request = transaccion.request();
+            const valores = trozo.map((nombre, j) => {
+                request.input(`n${j}`, sql.NVarChar(300), nombre);
+                return `(@n${j})`;
+            });
+            await request.query(
+                `INSERT INTO PQRS_ClientesSiesa (Nombre) VALUES ${valores.join(', ')}`
+            );
+        }
+
+        await transaccion.commit();
+    } catch (e) {
+        await transaccion.rollback();
+        throw e;
+    }
+}
+
+async function leerClientesGuardados() {
+    const pool = await connectDB();
+    const r = await pool.request().query(
+        'SELECT Nombre FROM PQRS_ClientesSiesa ORDER BY Nombre'
+    );
+    return r.recordset.map(x => x.Nombre);
+}
+
+// Consulta SIESA y deja copia. Devuelve la lista o lanza el error.
+async function traerYGuardarClientes() {
+    estadoSiesa.ultimoIntento = new Date().toISOString();
+    try {
+        const data = await pedirSiesa(`${SIESA_BASE}/razones-sociales`);
+        const razones = (Array.isArray(data) ? data : []).filter(Boolean);
+        if (!razones.length) throw new Error('SIESA devolvio una lista vacia');
+
+        razonesCache.set('razones-sociales', razones);
+        try {
+            await guardarClientes(razones);
+        } catch (e) {
+            console.error('[siesa] No se pudo guardar la copia de clientes:', e.message);
+        }
+
+        estadoSiesa.ok = true;
+        estadoSiesa.error = null;
+        estadoSiesa.total = razones.length;
+        return razones;
+    } catch (error) {
+        estadoSiesa.ok = false;
+        estadoSiesa.error = error.message;
+        throw error;
+    }
+}
+
+// Al arrancar se consulta una vez, sin bloquear: asi la primera persona que
+// abra el formulario no paga los ~16 segundos de la consulta en frio.
+setTimeout(() => {
+    traerYGuardarClientes()
+        .then(l => console.log(`[siesa] Listado de clientes precargado: ${l.length}`))
+        .catch(e => console.error('[siesa] Precarga fallida:', e.message));
+}, 5000);
+
+// Diagnostico: de donde sale la lista y que paso en el ultimo intento
+router.get('/diagnostico', async (req, res) => {
+    let guardados = null;
+    try { guardados = (await leerClientesGuardados()).length; } catch { /* sin base */ }
+    res.json({
+        siesa: estadoSiesa,
+        clientesGuardados: guardados,
+        cacheEnMemoria: razonesCache.get('razones-sociales')?.length ?? null,
+    });
+});
+
 // Proxy: razones sociales (cached 10 min)
 router.get('/razones-sociales', async (req, res) => {
-    try {
-        // ?refrescar=1 salta la cache, para no esperar 10 minutos cuando se sabe
-        // que SIESA acaba de cambiar.
-        const refrescar = req.query.refrescar === '1';
-        const cached = refrescar ? null : razonesCache.get('razones-sociales');
-        if (cached) {
+    const refrescar = req.query.refrescar === '1';
+
+    // 1. Cache en memoria, salvo que se pida refrescar
+    if (!refrescar) {
+        const cached = razonesCache.get('razones-sociales');
+        if (cached?.length) {
             res.set('X-Clientes-Origen', 'siesa-cache');
             return res.json(cached);
         }
+    }
 
-        const data = await pedirSiesa(`${SIESA_BASE}/razones-sociales`);
-        const razones = Array.isArray(data) ? data : [];
-
-        // Una lista vacia casi siempre es un problema del origen, no un cliente
-        // sin facturas: no la dejamos cacheada 10 minutos.
-        if (razones.length) razonesCache.set('razones-sociales', razones);
-
-        // Deja rastro del origen: sin esto, una lista de respaldo se ve igual
-        // que la de SIESA y nadie nota que esta incompleta.
+    // 2. SIESA
+    try {
+        const razones = await traerYGuardarClientes();
         res.set('X-Clientes-Origen', 'siesa');
-        res.json(razones);
+        return res.json(razones);
     } catch (error) {
         console.error('Error fetching razones sociales:', error.message);
-
-        // Si SIESA no responde, el formulario de PQRS externas queda bloqueado
-        // porque el cliente es obligatorio. Como red de seguridad se ofrecen los
-        // clientes que ya tienen PQRS en el portal: es una lista mas corta, pero
-        // permite seguir trabajando. La cabecera avisa que no viene de SIESA.
-        try {
-            const pool = await connectDB();
-            const historicos = await pool.request().query(`
-                SELECT DISTINCT Cliente_Nombre
-                FROM PQRS_Tickets
-                WHERE Cliente_Nombre IS NOT NULL AND LTRIM(RTRIM(Cliente_Nombre)) <> ''
-                ORDER BY Cliente_Nombre
-            `);
-            const lista = historicos.recordset.map(r => r.Cliente_Nombre);
-
-            if (lista.length) {
-                res.set('X-Clientes-Origen', 'historial-portal');
-                return res.json(lista);
-            }
-        } catch (e) {
-            console.error('Tampoco se pudo leer el historial de clientes:', e.message);
-        }
-
-        res.status(502).json({
-            message: 'Error al consultar razones sociales desde SIESA',
-            detail: error.message,
-        });
     }
+
+    // 3. Copia guardada del ultimo listado completo. Es la que importa: aunque
+    //    SIESA no responda, se sigue ofreciendo el listado entero.
+    try {
+        const guardados = await leerClientesGuardados();
+        if (guardados.length) {
+            razonesCache.set('razones-sociales', guardados);
+            res.set('X-Clientes-Origen', 'siesa-guardado');
+            return res.json(guardados);
+        }
+    } catch (e) {
+        console.error('No se pudo leer la copia de clientes:', e.message);
+    }
+
+    // 4. Ultimo recurso: clientes que ya tienen PQRS en el portal
+    try {
+        const pool = await connectDB();
+        const historicos = await pool.request().query(`
+            SELECT DISTINCT Cliente_Nombre
+            FROM PQRS_Tickets
+            WHERE Cliente_Nombre IS NOT NULL AND LTRIM(RTRIM(Cliente_Nombre)) <> ''
+            ORDER BY Cliente_Nombre
+        `);
+        const lista = historicos.recordset.map(r => r.Cliente_Nombre);
+        if (lista.length) {
+            res.set('X-Clientes-Origen', 'historial-portal');
+            return res.json(lista);
+        }
+    } catch (e) {
+        console.error('Tampoco se pudo leer el historial de clientes:', e.message);
+    }
+
+    res.status(502).json({
+        message: 'Error al consultar razones sociales desde SIESA',
+        detail: estadoSiesa.error || 'sin detalle',
+    });
 });
 
 // Proxy: facturas por razon social (cached 5 min per client)

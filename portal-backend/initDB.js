@@ -670,6 +670,24 @@ export const initTables = async () => {
         ALTER TABLE PQRS_Investigaciones ADD Area NVARCHAR(200) NULL;
     `);
 
+    // Copia persistente del listado de clientes de SIESA. La cache en memoria se
+    // pierde en cada reinicio del servicio, y volver a pedirla en frio tarda
+    // ~16 segundos: si esa peticion falla, el formulario se quedaba con la
+    // lista corta del historial. Con esta tabla siempre hay listado completo.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PQRS_ClientesSiesa' AND xtype='U')
+      CREATE TABLE PQRS_ClientesSiesa (
+        Id            INT PRIMARY KEY IDENTITY(1,1),
+        Nombre        NVARCHAR(300) NOT NULL,
+        ActualizadoAt DATETIME DEFAULT GETDATE()
+      );
+    `);
+
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='UX_ClientesSiesa_Nombre')
+        CREATE UNIQUE INDEX UX_ClientesSiesa_Nombre ON PQRS_ClientesSiesa (Nombre);
+    `);
+
     console.log('Database schema initialization complete.');
 };
 
