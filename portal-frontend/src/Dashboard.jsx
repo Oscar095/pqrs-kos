@@ -5,7 +5,7 @@ import {
     LogOut, LayoutDashboard,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
     ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
-    Settings, LineChart, ShieldCheck, FileImage, Layers, Sun, Moon, SlidersHorizontal, X
+    Settings, LineChart, ShieldCheck, FileImage, Layers, Sun, Moon, SlidersHorizontal, X, AlarmClock, CheckCircle2
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
@@ -59,6 +59,7 @@ const Dashboard = ({ user, onLogout }) => {
     const [selectedTicketId, setSelectedTicketId] = useState(null);
     // Plan de accion que se debe abrir al entrar a Analisis desde una PQRS
     const [planAGestionar, setPlanAGestionar] = useState(null);
+    const [planes, setPlanes] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -136,12 +137,27 @@ const Dashboard = ({ user, onLogout }) => {
 
     useEffect(() => {
         if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones', 'evidencias', 'base_capa'].includes(activeTab)) fetchTickets();
+        if (activeTab === 'dashboard') fetchPlanes();
         setFilterCliente('');
         setFilterArea('');
         setFilterEstados([]);
         setFilterFechaDesde('');
         setFilterFechaHasta('');
     }, [activeTab]);
+
+    // Planes abiertos, para avisar cuales estan por vencer. Si el usuario no
+    // tiene acceso a Analisis el servidor responde 403 y la tarjeta no se
+    // muestra; no es un error que deba interrumpir el dashboard.
+    const fetchPlanes = async () => {
+        try {
+            const res = await axios.get(`${API}/planes-accion`, {
+                headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+            });
+            setPlanes(Array.isArray(res.data) ? res.data : []);
+        } catch {
+            setPlanes([]);
+        }
+    };
 
     const fetchTickets = async () => {
         try {
@@ -355,6 +371,20 @@ const Dashboard = ({ user, onLogout }) => {
         };
         return { Externa: buscar('Externa'), Interna: buscar('Interna') };
     }, [tickets]);
+
+    // Planes sin cumplir ordenados por cercania al compromiso: primero los
+    // vencidos, luego los que estan por vencer.
+    const planesPorVencer = useMemo(() => {
+        const dia = (v) => { const d = new Date(v); d.setHours(0, 0, 0, 0); return d; };
+        const hoy = dia(new Date());
+
+        return planes
+            .filter(p => p.Estado !== 'Cumplido' && p.FechaCompromiso)
+            .map(p => ({ ...p, restantes: Math.round((dia(p.FechaCompromiso) - hoy) / 86400000) }))
+            // Se muestran los vencidos y los que vencen dentro de 15 dias
+            .filter(p => p.restantes <= 15)
+            .sort((a, b) => a.restantes - b.restantes);
+    }, [planes]);
 
     const calcDias = (ticket) => {
         const start = new Date(ticket.CreatedAt);
@@ -687,11 +717,16 @@ const Dashboard = ({ user, onLogout }) => {
                                 <div className="lg:col-span-2 glass-card rounded-2xl overflow-hidden">
                                     <div className="px-5 py-4 border-b border-white/5 flex items-center justify-between">
                                         <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                                            <TrendingUp className="w-4 h-4 text-primary" /> Ultimos Registros
+                                            <AlarmClock className="w-4 h-4 text-slaWarning" /> Planes proximos a vencer
+                                            {planesPorVencer.length > 0 && (
+                                                <span className="ml-1 px-2 py-0.5 rounded-full bg-slaWarning/10 text-slaWarning text-[11px] font-bold border border-slaWarning/20">
+                                                    {planesPorVencer.length}
+                                                </span>
+                                            )}
                                         </h3>
-                                        {hasModule('pqrs_externas') && (
+                                        {hasModule('analisis') && (
                                             <button
-                                                onClick={() => setActiveTab('externas')}
+                                                onClick={() => setActiveTab('analisis')}
                                                 className="text-xs text-primary hover:text-primary-light font-semibold flex items-center gap-1 transition-colors"
                                             >
                                                 Ver todos <ArrowUpRight className="w-3 h-3" />
@@ -699,43 +734,44 @@ const Dashboard = ({ user, onLogout }) => {
                                         )}
                                     </div>
                                     <div className="divide-y divide-white/5">
-                                        {allTickets.slice(0, 5).map(t => (
-                                            <div
-                                                key={t.Id}
-                                                onClick={() => setSelectedTicketId(t.Id)}
-                                                className="px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.03] transition-colors cursor-pointer group"
-                                            >
-                                                <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                                                    <div className={`w-2 h-2 rounded-full flex-shrink-0 ${getSlaIndicator(t.Prioridad, t.Estado)}`}></div>
-                                                    <div className="flex-1 min-w-0">
-                                                        <p className="text-sm font-semibold text-white group-hover:text-primary transition-colors truncate">
-                                                            <span className="text-textDim font-mono mr-1.5">{ticketCode(t)}</span>
-                                                            {t.Titulo}
-                                                        </p>
-                                                        <p className="text-xs text-textDim mt-0.5">
-                                                            {t.Tipo} &middot; {new Date(t.CreatedAt).toLocaleDateString()}
-                                                        </p>
+                                        {planesPorVencer.slice(0, 5).map(p => {
+                                            const vencido = p.restantes < 0;
+                                            const tono = vencido ? 'text-red-400'
+                                                : p.restantes <= 3 ? 'text-slaWarning'
+                                                    : 'text-sky-400';
+                                            const etiqueta = vencido
+                                                ? `${Math.abs(p.restantes)} d vencido`
+                                                : p.restantes === 0 ? 'vence hoy'
+                                                    : `faltan ${p.restantes} d`;
+                                            return (
+                                                <div
+                                                    key={p.Id}
+                                                    onClick={() => { setPlanAGestionar(p.Id); setActiveTab('analisis'); }}
+                                                    className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-white/[0.03] transition-colors cursor-pointer group"
+                                                >
+                                                    <div className="flex items-center gap-3.5 flex-1 min-w-0">
+                                                        <div className={`w-2 h-2 rounded-full flex-shrink-0 ${vencido ? 'bg-slaDanger sla-pulse' : p.restantes <= 3 ? 'bg-slaWarning' : 'bg-primary/40'}`}></div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <p className="text-sm font-semibold text-white group-hover:text-primary transition-colors truncate">
+                                                                {p.Que}
+                                                            </p>
+                                                            <p className="text-xs text-textDim mt-0.5 truncate">
+                                                                {p.Quien} &middot; Compromiso: {new Date(p.FechaCompromiso).toLocaleDateString()}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="text-right flex-shrink-0">
+                                                        <span className={`text-xs font-bold ${tono}`}>{etiqueta}</span>
+                                                        <p className="text-[10px] text-textDim">{p.Estado}</p>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-3 flex-shrink-0 ml-3">
-                                                    <div className="text-right hidden sm:block">
-                                                        <span className={`text-xs font-bold ${getDiasBadge(calcDias(t), t.Estado)}`}>
-                                                            {calcDias(t)} día{calcDias(t) !== 1 ? 's' : ''}
-                                                        </span>
-                                                        <p className="text-[10px] text-textDim">
-                                                            {t.Estado === 'Cerrado' || t.Estado === 'Resuelto' ? 'total' : 'abierto'}
-                                                        </p>
-                                                    </div>
-                                                    <span className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${estadoBadge(t.Estado)}`}>
-                                                        {t.Estado}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {allTickets.length === 0 && !loading && (
+                                            );
+                                        })}
+                                        {planesPorVencer.length === 0 && (
                                             <div className="px-5 py-12 text-center">
-                                                <BarChart3 className="w-10 h-10 text-textDim mx-auto mb-3 opacity-50" />
-                                                <p className="text-textMuted text-sm">No hay registros aun</p>
+                                                <CheckCircle2 className="w-10 h-10 text-slaSafe mx-auto mb-3 opacity-60" />
+                                                <p className="text-textMuted text-sm">Ningun plan proximo a vencer</p>
+                                                <p className="text-textDim text-xs mt-1">Se avisa aqui desde 15 dias antes del compromiso</p>
                                             </div>
                                         )}
                                     </div>
