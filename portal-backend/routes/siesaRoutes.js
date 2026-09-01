@@ -84,8 +84,14 @@ function facturasUnicas(filas) {
 // Proxy: razones sociales (cached 10 min)
 router.get('/razones-sociales', async (req, res) => {
     try {
-        const cached = razonesCache.get('razones-sociales');
-        if (cached) return res.json(cached);
+        // ?refrescar=1 salta la cache, para no esperar 10 minutos cuando se sabe
+        // que SIESA acaba de cambiar.
+        const refrescar = req.query.refrescar === '1';
+        const cached = refrescar ? null : razonesCache.get('razones-sociales');
+        if (cached) {
+            res.set('X-Clientes-Origen', 'siesa-cache');
+            return res.json(cached);
+        }
 
         const data = await pedirSiesa(`${SIESA_BASE}/razones-sociales`);
         const razones = Array.isArray(data) ? data : [];
@@ -94,6 +100,9 @@ router.get('/razones-sociales', async (req, res) => {
         // sin facturas: no la dejamos cacheada 10 minutos.
         if (razones.length) razonesCache.set('razones-sociales', razones);
 
+        // Deja rastro del origen: sin esto, una lista de respaldo se ve igual
+        // que la de SIESA y nadie nota que esta incompleta.
+        res.set('X-Clientes-Origen', 'siesa');
         res.json(razones);
     } catch (error) {
         console.error('Error fetching razones sociales:', error.message);

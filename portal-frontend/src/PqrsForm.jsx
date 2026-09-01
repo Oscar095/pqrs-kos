@@ -45,6 +45,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [loadingRazones, setLoadingRazones] = useState(false);
     const [loadingFacturas, setLoadingFacturas] = useState(false);
     const [errorRazones, setErrorRazones] = useState(null);
+    // De donde salio la lista: siesa, siesa-cache o historial-portal
+    const [origenRazones, setOrigenRazones] = useState(null);
     const [errorFacturas, setErrorFacturas] = useState(null);
     const [valorReclamo, setValorReclamo] = useState('');
     const [documentoTrazabilidad, setDocumentoTrazabilidad] = useState('');
@@ -95,12 +97,18 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
     // Load razones sociales when tipo is Externa
     useEffect(() => {
-        if (tipo === 'Externa') {
-            setLoadingRazones(true);
-            setErrorRazones(null);
-            axios.get(`${API}/siesa/razones-sociales`, { headers: authHeaders })
-                .then(res => {
+        if (tipo === 'Externa') cargarRazones();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tipo]);
+
+    // Se declara aparte para poder reintentar sin recargar el formulario
+    const cargarRazones = (refrescar = false) => {
+        setLoadingRazones(true);
+        setErrorRazones(null);
+        axios.get(`${API}/siesa/razones-sociales${refrescar ? '?refrescar=1' : ''}`, { headers: authHeaders })
+            .then(res => {
                     const lista = Array.isArray(res.data) ? res.data : [];
+                    setOrigenRazones(res.headers['x-clientes-origen'] || null);
                     setRazonesSociales(lista);
                     // Antes un fallo del servicio se veia igual que "no hay
                     // clientes": el buscador decia "Sin resultados" y nadie
@@ -109,11 +117,11 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                 })
                 .catch(err => {
                     setRazonesSociales([]);
+                    setOrigenRazones(null);
                     setErrorRazones(mensajeError(err, 'No se pudo consultar la lista de clientes en SIESA.'));
                 })
                 .finally(() => setLoadingRazones(false));
-        }
-    }, [tipo]);
+    };
 
     // Load areas and recent OPs when tipo is Interna
     useEffect(() => {
@@ -435,10 +443,32 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                             allowCustom
                                             customLabel="Agregar cliente"
                                         />
-                                        <p className="mt-1.5 text-[11px] text-textDim">
-                                            Si el cliente no aparece, escribe su razon social y elige
-                                            &quot;Agregar cliente&quot;.
-                                        </p>
+                                        {origenRazones === 'historial-portal' ? (
+                                            <div className="mt-1.5 flex items-start gap-2 px-2.5 py-2 rounded-lg bg-slaWarning/10 border border-slaWarning/20">
+                                                <p className="text-[11px] text-slaWarning flex-1">
+                                                    SIESA no respondio: estas viendo solo los clientes con PQRS
+                                                    previas en el portal ({razonesSociales.length}), no el listado completo.
+                                                </p>
+                                                <button type="button" onClick={() => cargarRazones(true)}
+                                                    className="text-[11px] font-bold text-slaWarning underline flex-shrink-0">
+                                                    Reintentar
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div className="mt-1.5 flex items-center justify-between gap-2">
+                                                <p className="text-[11px] text-textDim">
+                                                    Si el cliente no aparece, escribe su razon social y elige
+                                                    &quot;Agregar cliente&quot;.
+                                                </p>
+                                                {razonesSociales.length > 0 && (
+                                                    <button type="button" onClick={() => cargarRazones(true)}
+                                                        title="Vuelve a consultar SIESA sin esperar la cache"
+                                                        className="text-[11px] text-textDim hover:text-primary underline flex-shrink-0 whitespace-nowrap">
+                                                        {razonesSociales.length} clientes &middot; actualizar
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
                                         {errorRazones && !loadingRazones && (
                                             <p className="mt-1.5 text-xs text-red-400" title={errorRazones.detalle}>
                                                 {errorRazones.texto}
