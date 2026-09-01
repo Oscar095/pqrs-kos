@@ -445,8 +445,6 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                             required
                                             loading={loadingRazones}
                                             loadingText="Cargando razones sociales..."
-                                            allowCustom
-                                            customLabel="Agregar cliente"
                                         />
                                         {origenRazones === 'historial-portal' ? (
                                             <div className="mt-1.5 flex items-start flex-wrap gap-2 px-2.5 py-2 rounded-lg bg-slaWarning/10 border border-slaWarning/20">
@@ -477,8 +475,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                     {origenRazones === 'siesa-guardado' && (
                                                         <span className="text-sky-400">Listado guardado (SIESA no respondio ahora). </span>
                                                     )}
-                                                    Si el cliente no aparece, escribe su razon social y elige
-                                                    &quot;Agregar cliente&quot;.
+                                                    Si el cliente no aparece, pulsa actualizar para volver a
+                                                    consultar SIESA.
                                                 </p>
                                                 {razonesSociales.length > 0 && (
                                                     <button type="button" onClick={() => cargarRazones(true)}

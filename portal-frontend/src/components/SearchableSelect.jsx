@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, Loader2, ChevronDown, Plus } from 'lucide-react';
+import { Search, Loader2, ChevronDown } from 'lucide-react';
 
 // Normaliza para comparar: sin tildes, sin mayusculas y con los espacios
 // colapsados. La base de clientes trae nombres con doble espacio y con tildes
@@ -21,10 +21,6 @@ const SearchableSelect = ({
     required = false,
     loading = false,
     loadingText = 'Cargando...',
-    // Permite usar un valor que no figura en la lista. Sirve para clientes que
-    // SIESA todavia no reporta: el reclamo no puede quedar bloqueado por eso.
-    allowCustom = false,
-    customLabel = 'Agregar',
 }) => {
     const [query, setQuery] = useState('');
     const [isOpen, setIsOpen] = useState(false);
@@ -55,10 +51,6 @@ const SearchableSelect = ({
     // El indice resaltado se acota al tamano de la lista visible
     const safeIdx = filtered.length ? Math.min(highlightIdx, filtered.length - 1) : 0;
 
-    const escrito = query.trim();
-    const puedeAgregar = allowCustom && escrito.length > 1 &&
-        !normalized.some(o => fold(o.label) === fold(escrito));
-
     // Close on outside click/touch
     useEffect(() => {
         const handler = (e) => {
@@ -78,11 +70,9 @@ const SearchableSelect = ({
     // Scroll highlighted item into view
     useEffect(() => {
         if (!listRef.current) return;
-        // La opcion "Agregar" ocupa la primera fila cuando esta visible, asi que
-        // el indice de la lista no coincide con el del DOM.
-        const item = listRef.current.children[safeIdx + (puedeAgregar ? 1 : 0)];
+        const item = listRef.current.children[safeIdx];
         if (item) item.scrollIntoView({ block: 'nearest' });
-    }, [safeIdx, puedeAgregar]);
+    }, [safeIdx]);
 
     const selectOption = (opt) => {
         onChange(opt.value);
@@ -110,7 +100,6 @@ const SearchableSelect = ({
             case 'Enter':
                 e.preventDefault();
                 if (filtered[safeIdx]) selectOption(filtered[safeIdx]);
-                else if (puedeAgregar) selectOption({ label: escrito, value: escrito });
                 break;
             case 'Escape':
                 e.preventDefault();
@@ -183,16 +172,7 @@ const SearchableSelect = ({
                     ref={listRef}
                     className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto rounded-xl border border-white/10 shadow-lg dark-field-bg"
                 >
-                    {puedeAgregar && (
-                        <li
-                            onMouseDown={(e) => { e.preventDefault(); selectOption({ label: escrito, value: escrito }); }}
-                            className="px-4 py-2.5 text-sm cursor-pointer flex items-center gap-2 text-primary hover:bg-primary/10 border-b border-white/10 font-semibold"
-                        >
-                            <Plus className="w-4 h-4 flex-shrink-0" />
-                            <span className="truncate">{customLabel} &quot;{escrito}&quot;</span>
-                        </li>
-                    )}
-                    {filtered.length === 0 && !puedeAgregar ? (
+                    {filtered.length === 0 ? (
                         <li className="px-4 py-3 text-textDim text-sm flex items-center gap-2">
                             <Search className="w-4 h-4" />
                             Sin resultados para "{query}"
