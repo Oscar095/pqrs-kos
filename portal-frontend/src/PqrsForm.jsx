@@ -47,6 +47,8 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
     const [errorRazones, setErrorRazones] = useState(null);
     // De donde salio la lista: siesa, siesa-cache o historial-portal
     const [origenRazones, setOrigenRazones] = useState(null);
+    // Motivo real por el que fallo SIESA, para diagnosticar sin entrar al servidor
+    const [detalleSiesa, setDetalleSiesa] = useState(null);
     const [errorFacturas, setErrorFacturas] = useState(null);
     const [valorReclamo, setValorReclamo] = useState('');
     const [documentoTrazabilidad, setDocumentoTrazabilidad] = useState('');
@@ -109,6 +111,9 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             .then(res => {
                     const lista = Array.isArray(res.data) ? res.data : [];
                     setOrigenRazones(res.headers['x-clientes-origen'] || null);
+                    setDetalleSiesa(res.headers['x-siesa-error']
+                        ? { error: res.headers['x-siesa-error'], url: res.headers['x-siesa-url'] || '' }
+                        : null);
                     setRazonesSociales(lista);
                     // Antes un fallo del servicio se veia igual que "no hay
                     // clientes": el buscador decia "Sin resultados" y nadie
@@ -444,7 +449,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                             customLabel="Agregar cliente"
                                         />
                                         {origenRazones === 'historial-portal' ? (
-                                            <div className="mt-1.5 flex items-start gap-2 px-2.5 py-2 rounded-lg bg-slaWarning/10 border border-slaWarning/20">
+                                            <div className="mt-1.5 flex items-start flex-wrap gap-2 px-2.5 py-2 rounded-lg bg-slaWarning/10 border border-slaWarning/20">
                                                 <p className="text-[11px] text-slaWarning flex-1">
                                                     SIESA no respondio y el portal aun no tiene copia del listado:
                                                     estas viendo solo los {razonesSociales.length} clientes con PQRS
@@ -454,6 +459,17 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
                                                     className="text-[11px] font-bold text-slaWarning underline flex-shrink-0">
                                                     Reintentar
                                                 </button>
+                                                {detalleSiesa && (
+                                                    <div className="basis-full mt-1 pt-2 border-t border-slaWarning/20">
+                                                        <p className="text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">
+                                                            Detalle tecnico
+                                                        </p>
+                                                        <p className="text-[10px] text-textMuted font-mono break-words">{detalleSiesa.error}</p>
+                                                        {detalleSiesa.url && (
+                                                            <p className="text-[10px] text-textDim font-mono break-words mt-0.5">{detalleSiesa.url}</p>
+                                                        )}
+                                                    </div>
+                                                )}
                                             </div>
                                         ) : (
                                             <div className="mt-1.5 flex items-center justify-between gap-2">

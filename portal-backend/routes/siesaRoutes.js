@@ -81,6 +81,9 @@ function facturasUnicas(filas) {
         .sort((a, b) => String(b.Fecha).localeCompare(String(a.Fecha)));
 }
 
+// Las cabeceras HTTP solo admiten ASCII: los mensajes de error traen tildes
+const soloAscii = (v) => String(v ?? '').normalize('NFD').replace(/[^ -~]/g, '').slice(0, 180);
+
 // Ultimo intento contra SIESA, para poder diagnosticar sin entrar al servidor
 const estadoSiesa = { ultimoIntento: null, ok: null, error: null, total: null };
 
@@ -169,6 +172,7 @@ router.get('/diagnostico', async (req, res) => {
     let guardados = null;
     try { guardados = (await leerClientesGuardados()).length; } catch { /* sin base */ }
     res.json({
+        urlConsultada: `${SIESA_BASE}/razones-sociales`,
         siesa: estadoSiesa,
         clientesGuardados: guardados,
         cacheEnMemoria: razonesCache.get('razones-sociales')?.length ?? null,
@@ -204,6 +208,7 @@ router.get('/razones-sociales', async (req, res) => {
         if (guardados.length) {
             razonesCache.set('razones-sociales', guardados);
             res.set('X-Clientes-Origen', 'siesa-guardado');
+            res.set('X-Siesa-Error', soloAscii(estadoSiesa.error));
             return res.json(guardados);
         }
     } catch (e) {
@@ -222,6 +227,8 @@ router.get('/razones-sociales', async (req, res) => {
         const lista = historicos.recordset.map(r => r.Cliente_Nombre);
         if (lista.length) {
             res.set('X-Clientes-Origen', 'historial-portal');
+            res.set('X-Siesa-Error', soloAscii(estadoSiesa.error));
+            res.set('X-Siesa-Url', soloAscii(`${SIESA_BASE}/razones-sociales`));
             return res.json(lista);
         }
     } catch (e) {
