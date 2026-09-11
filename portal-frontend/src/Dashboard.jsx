@@ -5,7 +5,7 @@ import {
     LogOut, LayoutDashboard,
     Clock, Search, Plus, TrendingUp, BarChart3, Menu, Activity,
     ArrowUpRight, Zap, Shield, Building2, Factory, Users, CalendarDays, ChevronDown,
-    Settings, LineChart, ShieldCheck, FileImage, Layers, Sun, Moon, SlidersHorizontal, X, AlarmClock, CheckCircle2
+    Settings, LineChart, ShieldCheck, FileImage, Layers, Database, Sun, Moon, SlidersHorizontal, X, AlarmClock, CheckCircle2
 } from 'lucide-react';
 
 import PqrsForm from './PqrsForm';
@@ -18,6 +18,7 @@ import Aprobaciones from './Aprobaciones';
 import Evidencias from './Evidencias';
 import PlanesDeAccion from './PlanesDeAccion';
 import BaseCapa from './BaseCapa';
+import BdReclamos from './BdReclamos';
 import BottomNav from './BottomNav';
 import MonthlyTrendChart from './components/MonthlyTrendChart';
 import MotivoDetalleChart from './components/MotivoDetalleChart';
@@ -50,6 +51,7 @@ const Dashboard = ({ user, onLogout }) => {
         if (mods.includes('configuracion')) return 'configuracion';
         if (mods.includes('analisis')) return 'analisis';
         if (mods.includes('aprobaciones')) return 'aprobaciones';
+        if (mods.includes('bd_reclamos')) return 'bd_reclamos';
         return 'dashboard';
     });
     const [tickets, setTickets] = useState([]);
@@ -136,7 +138,7 @@ const Dashboard = ({ user, onLogout }) => {
     })();
 
     useEffect(() => {
-        if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones', 'evidencias', 'base_capa'].includes(activeTab)) fetchTickets();
+        if (!['usuarios', 'configuracion', 'analisis', 'aprobaciones', 'evidencias', 'base_capa', 'bd_reclamos'].includes(activeTab)) fetchTickets();
         if (activeTab === 'dashboard') fetchPlanes();
         setFilterCliente('');
         setFilterArea('');
@@ -429,6 +431,7 @@ const Dashboard = ({ user, onLogout }) => {
         hasModule('aprobaciones') && { id: 'aprobaciones', label: 'Aprobaciones', icon: ShieldCheck },
         hasModule('evidencias') && { id: 'evidencias', label: 'Registros y Evidencias', icon: FileImage },
         hasModule('base_capa') && { id: 'base_capa', label: 'Base Capa', icon: Layers },
+        hasModule('bd_reclamos') && { id: 'bd_reclamos', label: 'BD Reclamos', icon: Database },
     ].filter(item => item && !MODULOS_OCULTOS.includes(item.id));
 
     const tabLabel = {
@@ -437,6 +440,7 @@ const Dashboard = ({ user, onLogout }) => {
         aprobaciones: 'Aprobaciones de Defectos',
         evidencias: 'Registros y Evidencias',
         base_capa: 'Base Capa — Planes de Acción de Auditorías',
+        bd_reclamos: 'BD de Reclamos — Consolidado F-035',
     };
 
     // Distribution bar
@@ -1111,6 +1115,8 @@ const Dashboard = ({ user, onLogout }) => {
                     )}
 
                     {activeTab === 'base_capa' && <BaseCapa user={user} />}
+
+                    {activeTab === 'bd_reclamos' && <BdReclamos onOpenTicket={setSelectedTicketId} />}
                 </div>
             </main>
 

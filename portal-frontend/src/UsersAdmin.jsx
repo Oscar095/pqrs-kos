@@ -15,6 +15,7 @@ const ALL_MODULES = [
     { key: 'aprobaciones', label: 'Aprobaciones' },
     { key: 'evidencias', label: 'Registros y Evidencias' },
     { key: 'base_capa', label: 'Base Capa' },
+    { key: 'bd_reclamos', label: 'BD Reclamos (consolidado F-035)' },
     { key: 'eliminar_historial', label: 'Eliminar Historial PQRS' },
     { key: 'investigacion', label: 'Investigacion del Reclamo (F-035)' },
     { key: 'editar_pqrs', label: 'Editar Información PQRS' },

@@ -14,6 +14,7 @@ const BottomNav = ({ navItems, activeTab, setActiveTab }) => {
         usuarios: 'Usuarios', configuracion: 'Config', analisis: 'Análisis',
         aprobaciones: 'Aprob.',
         evidencias: 'Evidencias',
+        base_capa: 'Base Capa', bd_reclamos: 'Reclamos',
     };
 
     return (
