@@ -234,7 +234,8 @@ export const getPqrsById = async (req, res) => {
         const historyRes = await pool.request()
             .input('Id', sql.INT, id)
             .query(`
-        SELECT h.*, u.Name as UserName, u.Email
+        SELECT h.*, u.Name as UserName, u.Email,
+               DATEDIFF(MINUTE, h.CreatedAt, GETDATE()) AS MinutosDesdeCreacion
         FROM PQRS_History h
         JOIN PQRS_Users u ON h.UserId = u.Id
         WHERE h.TicketId = @Id
@@ -581,6 +582,61 @@ export const deleteHistoryRecord = async (req, res) => {
     } catch (error) {
         console.error('Error deleting history record:', error);
         res.status(500).json({ message: 'Error al eliminar el registro.' });
+    }
+};
+
+// Ventana durante la cual el autor puede corregir su propio comentario.
+// Pasada la hora el historial queda fijo: es la bitacora del caso.
+export const COMMENT_EDIT_WINDOW_MIN = 60;
+
+export const updateHistoryComment = async (req, res) => {
+    try {
+        const { historyId } = req.params;
+        const { Comment } = req.body;
+
+        if (!Comment || !Comment.trim()) {
+            return res.status(400).json({ message: 'El comentario no puede estar vacio.' });
+        }
+
+        const pool = await connectDB();
+
+        // Los minutos se cuentan con el reloj de la base de datos, el mismo que
+        // sello el comentario: asi la ventana no depende de la hora del equipo.
+        const record = await pool.request()
+            .input('Id', sql.INT, historyId)
+            .query(`
+                SELECT Id, UserId, ActionType,
+                       DATEDIFF(MINUTE, CreatedAt, GETDATE()) AS MinutosDesdeCreacion
+                FROM PQRS_History WHERE Id = @Id
+            `);
+
+        if (record.recordset.length === 0) {
+            return res.status(404).json({ message: 'Registro no encontrado.' });
+        }
+
+        const { UserId, ActionType, MinutosDesdeCreacion } = record.recordset[0];
+
+        if (ActionType !== 'Comentario') {
+            return res.status(400).json({ message: 'Solo se pueden editar registros de tipo Comentario.' });
+        }
+        if (UserId !== req.user.userId) {
+            return res.status(403).json({ message: 'Solo el autor puede editar su comentario.' });
+        }
+        if (MinutosDesdeCreacion > COMMENT_EDIT_WINDOW_MIN) {
+            return res.status(403).json({
+                message: `El comentario solo se puede editar durante la primera hora (lleva ${MinutosDesdeCreacion} minutos).`
+            });
+        }
+
+        await pool.request()
+            .input('Id', sql.INT, historyId)
+            .input('Comment', sql.NVARCHAR, Comment.trim())
+            .query('UPDATE PQRS_History SET Comment = @Comment, EditedAt = GETDATE() WHERE Id = @Id');
+
+        res.json({ message: 'Comentario actualizado correctamente.' });
+    } catch (error) {
+        console.error('Error updating history comment:', error);
+        res.status(500).json({ message: 'Error al editar el comentario.' });
     }
 };
 

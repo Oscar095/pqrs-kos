@@ -5,6 +5,9 @@ import { ticketCode } from './utils/ticketCode';
 import InvestigacionModal from './components/InvestigacionModal';
 
 const API = '/api';
+// El autor puede corregir su comentario durante la primera hora. El servidor
+// valida lo mismo (updateHistoryComment); aqui solo se decide que se muestra.
+const VENTANA_EDICION_MIN = 60;
 const authHdr = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 const isImage = (mimeType) => mimeType && mimeType.startsWith('image/');
 
@@ -49,6 +52,16 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
     const canEditPqrs = user?.roleId === 1 || user?.modules?.includes('editar_pqrs');
     const canDeletePqrs = user?.roleId === 1 || user?.modules?.includes('eliminar_pqrs');
 
+    // Edicion de comentarios propios (1 hora)
+    const [editingHistoryId, setEditingHistoryId] = useState(null);
+    const [editingComment, setEditingComment] = useState('');
+    const [savingComment, setSavingComment] = useState(false);
+    // Los minutos transcurridos los calcula la base de datos al cargar el
+    // detalle; desde ahi se suma el tiempo que lleva abierta la ventana, para
+    // no depender del reloj del equipo.
+    const [fetchedAt, setFetchedAt] = useState(Date.now());
+    const [ahora, setAhora] = useState(Date.now());
+
     // Edit PQRS info
     const [showEditModal, setShowEditModal] = useState(false);
     const [editForm, setEditForm] = useState({ Titulo: '', Descripcion: '', Prioridad: 'Media', Cliente_Nombre: '', NumeroFactura: '', AreaDetecta: '', OrdenProduccion: '', ValorReclamo: '', DocumentoTrazabilidad: '', Marca: '' });
@@ -67,6 +80,25 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
     }, [attachments]);
 
     useEffect(() => { fetchDetail(); }, [ticketId]);
+
+    // Se refresca cada medio minuto para que el boton de editar desaparezca
+    // solo al cumplirse la hora, sin tener que recargar.
+    useEffect(() => {
+        const t = setInterval(() => setAhora(Date.now()), 30000);
+        return () => clearInterval(t);
+    }, []);
+
+    const minutosRestantes = (record) => {
+        const transcurridos = record.MinutosDesdeCreacion != null
+            ? record.MinutosDesdeCreacion + (ahora - fetchedAt) / 60000
+            : (ahora - new Date(record.CreatedAt).getTime()) / 60000;
+        return Math.floor(VENTANA_EDICION_MIN - transcurridos);
+    };
+
+    const puedeEditarComentario = (record) =>
+        record.ActionType === 'Comentario' &&
+        record.UserId === user?.id &&
+        minutosRestantes(record) > 0;
 
     useEffect(() => {
         axios.get(`${API}/configuracion/aprobadores`, { headers: authHdr() })
@@ -108,6 +140,8 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
             ]);
             setTicket(res.data.ticket);
             setHistory(res.data.history);
+            setFetchedAt(Date.now());
+            setAhora(Date.now());
             setAttachments(res.data.attachments || []);
             setNuevoEstado(res.data.ticket.Estado);
             setMotivoDetalleId(res.data.ticket.MotivoDetalleId || '');
@@ -165,6 +199,27 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
             await axios.delete(`${API}/pqrs/history/${historyId}`, { headers: authHdr() });
             fetchDetail();
         } catch (e) { alert(e.response?.data?.message || 'Error al eliminar el registro'); }
+    };
+
+    const startEditComment = (record) => {
+        setEditingHistoryId(record.Id);
+        setEditingComment(record.Comment || '');
+    };
+
+    const cancelEditComment = () => {
+        setEditingHistoryId(null);
+        setEditingComment('');
+    };
+
+    const handleSaveComment = async (historyId) => {
+        if (!editingComment.trim()) return alert('El comentario no puede quedar vacio');
+        setSavingComment(true);
+        try {
+            await axios.put(API + '/pqrs/history/' + historyId, { Comment: editingComment }, { headers: authHdr() });
+            cancelEditComment();
+            fetchDetail();
+        } catch (e) { alert(e.response?.data?.message || 'Error al editar el comentario'); }
+        finally { setSavingComment(false); }
     };
 
     const handleDeleteAttachment = async (attachmentId) => {
@@ -600,6 +655,13 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                                                         <span className="font-semibold text-xs sm:text-sm text-white truncate">{record.UserName}</span>
                                                         <div className="flex items-center gap-1.5 flex-shrink-0">
                                                             <span className="text-[10px] sm:text-[11px] text-textDim">{new Date(record.CreatedAt).toLocaleDateString()}<span className="hidden sm:inline"> {new Date(record.CreatedAt).toLocaleTimeString()}</span></span>
+                                                            {puedeEditarComentario(record) && editingHistoryId !== record.Id && (
+                                                                <button onClick={() => startEditComment(record)}
+                                                                    className="p-1 text-textDim hover:text-primary hover:bg-primary/10 rounded-lg transition-colors"
+                                                                    title={'Editar comentario (quedan ' + minutosRestantes(record) + ' min)'}>
+                                                                    <Pencil className="w-3 h-3" />
+                                                                </button>
+                                                            )}
                                                             {canDeleteHistory && record.ActionType === 'Comentario' && (
                                                                 <button onClick={() => handleDeleteHistory(record.Id)}
                                                                     className="p-1 text-textDim hover:text-red-400 hover:bg-slaDanger/10 rounded-lg transition-colors"
@@ -612,8 +674,41 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                                                     <span className="text-[9px] sm:text-[10px] font-bold text-primary uppercase tracking-widest mb-1 sm:mb-1.5 block">
                                                         {record.ActionType}
                                                     </span>
-                                                    {record.Comment && (
-                                                        <p className="text-xs sm:text-sm text-textMuted whitespace-pre-wrap break-words leading-relaxed">{record.Comment}</p>
+                                                    {editingHistoryId === record.Id ? (
+                                                        <div>
+                                                            <textarea
+                                                                value={editingComment}
+                                                                onChange={e => setEditingComment(e.target.value)}
+                                                                rows={3}
+                                                                autoFocus
+                                                                className="w-full bg-white/5 border border-primary/30 rounded-lg px-3 py-2 text-xs sm:text-sm text-white placeholder:text-textDim focus:outline-none focus:border-primary/60 resize-y"
+                                                            />
+                                                            <div className="flex items-center gap-2 mt-2 flex-wrap">
+                                                                <button
+                                                                    onClick={() => handleSaveComment(record.Id)}
+                                                                    disabled={savingComment}
+                                                                    className="flex items-center gap-1.5 bg-primary/90 hover:bg-primary text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+                                                                >
+                                                                    <Save className="w-3 h-3" /> {savingComment ? 'Guardando...' : 'Guardar'}
+                                                                </button>
+                                                                <button
+                                                                    onClick={cancelEditComment}
+                                                                    className="text-xs text-textDim hover:text-white px-2 py-1.5 rounded-lg transition-colors"
+                                                                >
+                                                                    Cancelar
+                                                                </button>
+                                                                <span className="text-[10px] text-textDim ml-auto">
+                                                                    Editable {minutosRestantes(record)} min mas
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    ) : record.Comment && (
+                                                        <p className="text-xs sm:text-sm text-textMuted whitespace-pre-wrap break-words leading-relaxed">
+                                                            {record.Comment}
+                                                            {record.EditedAt && (
+                                                                <span className="text-[10px] text-textDim italic ml-1.5">(editado)</span>
+                                                            )}
+                                                        </p>
                                                     )}
 
                                                     {/* Inline image attachments */}

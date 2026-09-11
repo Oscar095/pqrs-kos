@@ -174,6 +174,17 @@ export const initTables = async () => {
       );
     `);
 
+    // Migration: marca de la ultima edicion de un comentario. El autor puede
+    // corregir lo que escribio durante la primera hora (ver updateHistoryComment);
+    // la fecha queda registrada para que el historial no mienta.
+    await pool.request().query(`
+      IF NOT EXISTS (
+        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_NAME='PQRS_History' AND COLUMN_NAME='EditedAt'
+      )
+      ALTER TABLE PQRS_History ADD EditedAt DATETIME NULL;
+    `);
+
     // Migration: Add HistoryId column to PQRS_Attachments
     await pool.request().query(`
       IF NOT EXISTS (

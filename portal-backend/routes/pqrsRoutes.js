@@ -1,6 +1,6 @@
 import express from 'express';
 import multer from 'multer';
-import { createPqrs, getPqrsList, getPqrsById, updatePqrsStatus, updateMotivoDetalle, addComment, getAttachmentUrl, getAttachmentUrls, getAttachmentRaw, deleteHistoryRecord, deleteAttachment, updatePqrsInfo, deletePqrs } from '../controllers/pqrsController.js';
+import { createPqrs, getPqrsList, getPqrsById, updatePqrsStatus, updateMotivoDetalle, addComment, getAttachmentUrl, getAttachmentUrls, getAttachmentRaw, deleteHistoryRecord, updateHistoryComment, deleteAttachment, updatePqrsInfo, deletePqrs } from '../controllers/pqrsController.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -33,6 +33,8 @@ router.get('/attachments/:id/url', getAttachmentUrl);
 router.post('/attachments/batch-urls', getAttachmentUrls);
 router.get('/attachments/:id/raw', getAttachmentRaw);
 router.delete('/history/:historyId', deleteHistoryRecord);
+// Editar un comentario propio (el controlador valida autor y ventana de 1 hora)
+router.put('/history/:historyId', updateHistoryComment);
 router.delete('/attachments/:attachmentId', deleteAttachment);
 
 // Create PQRS con adjuntos opcionales
