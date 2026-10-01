@@ -123,12 +123,18 @@ export const ESTILOS_INVESTIGACION = `
   .sin { color: #9aa8b4; font-style: italic; }
 
   /* ── Secciones ───────────────────────────────────────────────── */
-  .bloque { margin-top: 15px; page-break-inside: avoid; }
+  /* Las secciones SI pueden partirse entre paginas. Cuando se les prohibia,
+     un analisis de causa largo que no cabia en lo que quedaba de hoja se iba
+     entero a la siguiente y dejaba media pagina en blanco. */
+  .bloque { margin-top: 15px; }
   .bloque h2 {
     font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
     letter-spacing: 1.4px; color: var(--azul-oscuro);
     margin: 0 0 7px; padding-left: 9px;
     border-left: 3px solid var(--azul);
+    /* El titulo nunca queda solo al pie: arrastra consigo el inicio del texto */
+    break-after: avoid;
+    page-break-after: avoid;
   }
   .bloque h2 .nota {
     display: block; font-size: 7pt; font-weight: 400; text-transform: none;
@@ -140,6 +146,9 @@ export const ESTILOS_INVESTIGACION = `
     border-radius: 8px;
     padding: 10px 12px;
     text-align: justify;
+    /* Si el texto se parte, que nunca quede una sola linea suelta a un lado */
+    orphans: 3;
+    widows: 3;
   }
 
   /* ── Tablas: solo lineas horizontales ────────────────────────── */
@@ -151,6 +160,10 @@ export const ESTILOS_INVESTIGACION = `
   }
   tbody td { padding: 7px 10px; vertical-align: top; border-bottom: 1px solid var(--linea); }
   tbody tr.alt td { background: var(--fondo); }
+  /* La tabla puede continuar en la hoja siguiente, pero sin cortar una fila
+     por la mitad y repitiendo el encabezado para no perder de que es cada dato */
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  thead { display: table-header-group; }
   .c { text-align: center; }
   .nowrap { white-space: nowrap; }
 
