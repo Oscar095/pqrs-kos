@@ -465,3 +465,19 @@ input:focus, select:focus, textarea:focus {
     margin-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ── Alto de pantalla en moviles ──────────────────────────────────────────────
+   100vh en un telefono mide la pantalla CON la barra de direcciones oculta, asi
+   que la pagina queda mas alta que lo que se ve: el navegador encoge y estira su
+   barra al desplazar y toca reacomodar la vista a mano. 100dvh mide lo que
+   realmente esta visible en cada momento. */
+@media (max-width: 1023px) {
+  .min-h-screen { min-height: 100dvh; }
+  .h-screen { height: 100dvh; }
+  body { min-height: 100dvh; }
+}
+
+/* Nada debe empujar la pagina a lo ancho: las tablas anchas ya tienen su propio
+   desplazamiento horizontal, asi que un desborde aqui solo puede ser accidental
+   y obliga a pellizcar la pantalla para encuadrarla. */
+html, body { max-width: 100%; }
