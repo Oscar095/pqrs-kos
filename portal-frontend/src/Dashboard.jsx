@@ -548,20 +548,24 @@ const Dashboard = ({ user, onLogout }) => {
 
             {/* Main Content */}
             <main className="flex-1 flex flex-col min-h-screen relative z-10">
-                <header className="sticky top-0 z-20 mx-3 mt-3 mb-1 px-5 py-3 rounded-2xl glass flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                        <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 hover:bg-white/10 rounded-xl transition-colors">
+                {/* En telefono los controles no caben junto al titulo: sumados
+                    pedian mas ancho del que tiene la pantalla y lo aplastaban
+                    todo. Por eso la cabecera se reparte en dos filas, y vuelve
+                    a una sola desde tablet. */}
+                <header className="sticky top-0 z-20 mx-2 sm:mx-3 mt-3 mb-1 px-3 sm:px-5 py-3 rounded-2xl glass flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                    <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                        <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 hover:bg-white/10 rounded-xl transition-colors flex-shrink-0">
                             <Menu className="w-5 h-5 text-white" />
                         </button>
                         <div className="min-w-0 flex-1">
-                            <h1 className="text-sm sm:text-lg font-bold text-white truncate">{tabLabel[activeTab]}</h1>
+                            <h1 className="text-base sm:text-lg font-bold text-white truncate">{tabLabel[activeTab]}</h1>
                             <p className="text-xs text-textMuted hidden sm:block">
                                 {new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto">
                         <button
                             onClick={toggleTheme}
                             title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
@@ -570,12 +574,12 @@ const Dashboard = ({ user, onLogout }) => {
                             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                         </button>
                         {activeTab === 'dashboard' && (
-                            <div className="relative">
+                            <div className="relative flex-1 min-w-0 md:flex-none">
                                 <CalendarDays className="w-4 h-4 text-textMuted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <select
                                     value={selectedMonth}
                                     onChange={e => setSelectedMonth(e.target.value)}
-                                    className="pl-9 pr-8 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none cursor-pointer hover:border-primary/30 transition-colors max-w-[160px] sm:max-w-none"
+                                    className="w-full pl-9 pr-8 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white appearance-none cursor-pointer hover:border-primary/30 transition-colors"
                                     style={{ background: 'rgba(255,255,255,0.05)' }}
                                 >
                                     <option value="all" style={{ background: '#1e2d3d' }}>Todos los meses</option>
@@ -587,14 +591,14 @@ const Dashboard = ({ user, onLogout }) => {
                             </div>
                         )}
                         {isListTab && (
-                            <div className="relative">
+                            <div className="relative flex-1 min-w-0 md:flex-none">
                                 <Search className="w-4 h-4 text-textMuted absolute left-3 top-1/2 -translate-y-1/2" />
                                 <input
                                     type="text"
                                     placeholder="Buscar ticket..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-9 pr-4 py-2.5 bg-white/5 rounded-xl text-sm border border-white/10 text-white placeholder:text-textDim transition-all w-32 sm:w-48 focus:w-48 sm:focus:w-64"
+                                    className="pl-9 pr-4 py-2.5 bg-white/5 rounded-xl text-sm border border-white/10 text-white placeholder:text-textDim transition-all w-full md:w-48 md:focus:w-64"
                                 />
                             </div>
                         )}
