@@ -251,7 +251,10 @@ const Dashboard = ({ user, onLogout }) => {
     const statsExternas = statsPorTipo('Externa');
     const statsInternas = statsPorTipo('Interna');
 
-    // Tendencia mensual (ultimos 6 meses) de PQRS Externas vs Internas — no depende del mes seleccionado
+    // Tendencia mensual (ultimos 6 meses) — no depende del mes seleccionado.
+    // En las Externas solo cuentan los Reclamos (las peticiones, quejas,
+    // sugerencias, etc. no son reclamos del cliente); las Internas van completas.
+    const esReclamo = (t) => (t.TipoSolicitudNombre || '').trim().toLowerCase() === 'reclamo';
     const trendData = trendMonths.map(m => {
         const monthTickets = tickets.filter(t => {
             const d = new Date(t.CreatedAt);
@@ -261,7 +264,7 @@ const Dashboard = ({ user, onLogout }) => {
         return {
             key: m.key,
             label: m.label,
-            externa: monthTickets.filter(t => t.Tipo === 'Externa').length,
+            externa: monthTickets.filter(t => t.Tipo === 'Externa' && esReclamo(t)).length,
             interna: monthTickets.filter(t => t.Tipo === 'Interna').length,
         };
     });

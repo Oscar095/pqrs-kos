@@ -62,7 +62,7 @@ const MonthlyTrendChart = ({ data }) => {
                 </h3>
                 <div className="flex items-center gap-4 text-xs text-textMuted">
                     <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-[3px] bg-primary inline-block"></span> Externas
+                        <span className="w-2.5 h-2.5 rounded-[3px] bg-primary inline-block"></span> Reclamos externos
                     </span>
                     <span className="flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-[3px] bg-secondary-dark inline-block"></span> Internas
@@ -139,7 +139,7 @@ const MonthlyTrendChart = ({ data }) => {
                                                 <p className="flex items-center gap-1.5">
                                                     <span className="w-2 h-2 rounded-full bg-primary inline-block"></span>
                                                     <span className="font-bold text-white">{m.externa}</span>
-                                                    <span className="text-textDim">externas</span>
+                                                    <span className="text-textDim">reclamos externos</span>
                                                 </p>
                                                 <p className="flex items-center gap-1.5">
                                                     <span className="w-2 h-2 rounded-full bg-secondary-dark inline-block"></span>

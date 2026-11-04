@@ -159,8 +159,10 @@ export const getPqrsList = async (req, res) => {
 
         let sqlQuery = `
       SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName, r.Nombre as ReferenciaNombre,
-             md.Nombre as MotivoDetalleNombre, mm.Nombre as MotivoMaestroNombre
+             md.Nombre as MotivoDetalleNombre, mm.Nombre as MotivoMaestroNombre,
+             ts.Nombre as TipoSolicitudNombre
       FROM PQRS_Tickets t
+      LEFT JOIN PQRS_TiposSolicitud ts ON t.TipoSolicitudId = ts.Id
       LEFT JOIN PQRS_Users u ON t.CreatedByUserId = u.Id
       LEFT JOIN PQRS_Users a ON t.AssignedToUserId = a.Id
       LEFT JOIN PQRS_Referencias r ON t.ReferenciaId = r.Id
@@ -217,8 +219,10 @@ export const getPqrsById = async (req, res) => {
             .input('Id', sql.INT, id)
             .query(`
         SELECT t.*, u.Name as CreatedByName, a.Name as AssignedToName, r.Nombre as ReferenciaNombre,
-               md.Nombre as MotivoDetalleNombre, mm.Nombre as MotivoMaestroNombre
+               md.Nombre as MotivoDetalleNombre, mm.Nombre as MotivoMaestroNombre,
+               ts.Nombre as TipoSolicitudNombre
         FROM PQRS_Tickets t
+        LEFT JOIN PQRS_TiposSolicitud ts ON t.TipoSolicitudId = ts.Id
         LEFT JOIN PQRS_Users u ON t.CreatedByUserId = u.Id
         LEFT JOIN PQRS_Users a ON t.AssignedToUserId = a.Id
         LEFT JOIN PQRS_Referencias r ON t.ReferenciaId = r.Id
@@ -357,6 +361,48 @@ export const updateMotivoDetalle = async (req, res) => {
     } catch (error) {
         console.error('Error updating motivo:', error);
         res.status(500).json({ message: 'Error al actualizar el motivo' });
+    }
+};
+
+// Corrige el Tipo de Solicitud de un ticket (solo Admin, ver pqrsRoutes.js).
+// Sirve cuando quien lo creo eligio un tipo equivocado; queda en el historial.
+export const updateTipoSolicitud = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const tipoId = parseInt(req.body.TipoSolicitudId);
+        if (!tipoId) return res.status(400).json({ message: 'El Tipo de Solicitud es obligatorio' });
+
+        const pool = await connectDB();
+        const check = await pool.request().input('Id', sql.INT, id).query(`
+            SELECT t.Id, ts.Nombre as Anterior
+            FROM PQRS_Tickets t
+            LEFT JOIN PQRS_TiposSolicitud ts ON t.TipoSolicitudId = ts.Id
+            WHERE t.Id = @Id`);
+        if (check.recordset.length === 0) return res.status(404).json({ message: 'Ticket no encontrado' });
+
+        const tipo = await pool.request().input('TipoId', sql.INT, tipoId)
+            .query('SELECT Nombre FROM PQRS_TiposSolicitud WHERE Id = @TipoId AND IsActive = 1');
+        if (tipo.recordset.length === 0) return res.status(400).json({ message: 'Tipo de Solicitud invalido' });
+
+        const anterior = check.recordset[0].Anterior || 'Sin tipo';
+        const nuevo = tipo.recordset[0].Nombre;
+
+        await pool.request()
+            .input('TipoId', sql.INT, tipoId)
+            .input('Id', sql.INT, id)
+            .query('UPDATE PQRS_Tickets SET TipoSolicitudId = @TipoId, UpdatedAt = GETDATE() WHERE Id = @Id');
+
+        await pool.request()
+            .input('TicketId', sql.INT, id)
+            .input('UserId', sql.INT, req.user.userId)
+            .input('ActionType', sql.NVARCHAR, 'Tipo Solicitud')
+            .input('Comment', sql.NVARCHAR, `Tipo de solicitud cambiado de "${anterior}" a "${nuevo}"`)
+            .query('INSERT INTO PQRS_History (TicketId, UserId, ActionType, Comment) VALUES (@TicketId, @UserId, @ActionType, @Comment)');
+
+        res.json({ message: 'Tipo de solicitud actualizado', TipoSolicitudId: tipoId, TipoSolicitudNombre: nuevo });
+    } catch (error) {
+        console.error('Error updating tipo solicitud:', error);
+        res.status(500).json({ message: 'Error al actualizar el tipo de solicitud' });
     }
 };
 

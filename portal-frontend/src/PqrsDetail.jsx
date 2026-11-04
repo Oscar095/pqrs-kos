@@ -52,6 +52,12 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
     const canEditPqrs = user?.roleId === 1 || user?.modules?.includes('editar_pqrs');
     const canDeletePqrs = user?.roleId === 1 || user?.modules?.includes('eliminar_pqrs');
 
+    // Tipo de Solicitud: visible para todos en la cabecera; solo el Admin lo
+    // corrige (el servidor valida lo mismo en PUT /pqrs/:id/tipo-solicitud).
+    const canEditTipoSolicitud = user?.roleId === 1;
+    const [tiposSolicitud, setTiposSolicitud] = useState([]);
+    const [savingTipo, setSavingTipo] = useState(false);
+
     // Edicion de comentarios propios (1 hora)
     const [editingHistoryId, setEditingHistoryId] = useState(null);
     const [editingComment, setEditingComment] = useState('');
@@ -99,6 +105,30 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
         record.ActionType === 'Comentario' &&
         record.UserId === user?.id &&
         minutosRestantes(record) > 0;
+
+    useEffect(() => {
+        if (!canEditTipoSolicitud) return;
+        axios.get(`${API}/configuracion/tipos`, { headers: authHdr() })
+            .then(res => setTiposSolicitud(res.data))
+            .catch(() => {});
+    }, [canEditTipoSolicitud]);
+
+    const handleChangeTipoSolicitud = async (nuevoId) => {
+        if (!nuevoId || String(nuevoId) === String(ticket?.TipoSolicitudId || '')) return;
+        const nombre = tiposSolicitud.find(t => String(t.Id) === String(nuevoId))?.Nombre || '';
+        if (!window.confirm(`¿Cambiar el tipo de solicitud a "${nombre}"?`)) return;
+        setSavingTipo(true);
+        try {
+            await axios.put(`${API}/pqrs/${ticketId}/tipo-solicitud`,
+                { TipoSolicitudId: nuevoId },
+                { headers: authHdr() }
+            );
+            fetchDetail();
+            if (onUpdate) onUpdate();
+        } catch (err) {
+            alert(err.response?.data?.message || 'Error al cambiar el tipo de solicitud');
+        } finally { setSavingTipo(false); }
+    };
 
     useEffect(() => {
         axios.get(`${API}/configuracion/aprobadores`, { headers: authHdr() })
@@ -381,6 +411,28 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                             <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold border flex-shrink-0 ${getSlaTag(ticket.Prioridad, ticket.Estado)}`}>
                                 {ticket.Prioridad}
                             </span>
+                            {canEditTipoSolicitud ? (
+                                <select
+                                    value={ticket.TipoSolicitudId || ''}
+                                    onChange={e => handleChangeTipoSolicitud(e.target.value)}
+                                    disabled={savingTipo}
+                                    title="Tipo de solicitud (clic para corregir)"
+                                    className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold border bg-amber-500/10 text-amber-400 border-amber-500/20 cursor-pointer outline-none min-w-0 max-w-[140px] sm:max-w-none disabled:opacity-50"
+                                >
+                                    {!ticket.TipoSolicitudId && <option value="" style={{ background: '#0f1923' }}>Sin tipo</option>}
+                                    {/* Si el tipo actual fue desactivado igual debe verse */}
+                                    {ticket.TipoSolicitudId && !tiposSolicitud.some(t => t.Id === ticket.TipoSolicitudId) && (
+                                        <option value={ticket.TipoSolicitudId} style={{ background: '#0f1923' }}>{ticket.TipoSolicitudNombre || 'Tipo inactivo'}</option>
+                                    )}
+                                    {tiposSolicitud.map(t => (
+                                        <option key={t.Id} value={t.Id} style={{ background: '#0f1923' }}>{t.Nombre}</option>
+                                    ))}
+                                </select>
+                            ) : ticket.TipoSolicitudNombre && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold border bg-amber-500/10 text-amber-400 border-amber-500/20 truncate min-w-0" title="Tipo de solicitud">
+                                    {ticket.TipoSolicitudNombre}
+                                </span>
+                            )}
                         </div>
                         <h2 className="text-base sm:text-xl font-bold text-white truncate sm:whitespace-normal">{ticket.Titulo}</h2>
                         <p className="text-xs sm:text-sm text-textDim flex items-center gap-1.5 mt-1">
