@@ -74,6 +74,7 @@ const Dashboard = ({ user, onLogout }) => {
     const [showFilters, setShowFilters] = useState(false);
     const [filterCliente, setFilterCliente] = useState('');
     const [filterArea, setFilterArea] = useState('');
+    const [filterTipoSolicitud, setFilterTipoSolicitud] = useState('');
     const [filterEstados, setFilterEstados] = useState([]);
     const [filterFechaDesde, setFilterFechaDesde] = useState('');
     const [filterFechaHasta, setFilterFechaHasta] = useState('');
@@ -142,6 +143,7 @@ const Dashboard = ({ user, onLogout }) => {
         if (activeTab === 'dashboard') fetchPlanes();
         setFilterCliente('');
         setFilterArea('');
+        setFilterTipoSolicitud('');
         setFilterEstados([]);
         setFilterFechaDesde('');
         setFilterFechaHasta('');
@@ -189,7 +191,12 @@ const Dashboard = ({ user, onLogout }) => {
         return Array.from(set).sort((a, b) => a.localeCompare(b));
     }, [tickets]);
 
-    const activeFilterCount = (filterCliente ? 1 : 0) + (filterArea ? 1 : 0) + (filterEstados.length > 0 ? 1 : 0) +
+    const tipoSolicitudOptions = useMemo(() => {
+        const set = new Set(tickets.map(t => t.TipoSolicitudNombre).filter(Boolean));
+        return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }, [tickets]);
+
+    const activeFilterCount = (filterCliente ? 1 : 0) + (filterArea ? 1 : 0) + (filterTipoSolicitud ? 1 : 0) + (filterEstados.length > 0 ? 1 : 0) +
         (filterFechaDesde ? 1 : 0) + (filterFechaHasta ? 1 : 0);
 
     const toggleFilterEstado = (estado) => {
@@ -199,6 +206,7 @@ const Dashboard = ({ user, onLogout }) => {
     const clearFilters = () => {
         setFilterCliente('');
         setFilterArea('');
+        setFilterTipoSolicitud('');
         setFilterEstados([]);
         setFilterFechaDesde('');
         setFilterFechaHasta('');
@@ -214,6 +222,7 @@ const Dashboard = ({ user, onLogout }) => {
         }
         if (filterCliente && t.Cliente_Nombre !== filterCliente) return false;
         if (filterArea && t.AreaDetecta !== filterArea) return false;
+        if (filterTipoSolicitud && t.TipoSolicitudNombre !== filterTipoSolicitud) return false;
         if (filterEstados.length > 0 && !filterEstados.includes(t.Estado)) return false;
         if (filterFechaDesde && new Date(t.CreatedAt) < new Date(filterFechaDesde)) return false;
         if (filterFechaHasta) {
@@ -903,6 +912,19 @@ const Dashboard = ({ user, onLogout }) => {
                                         onChange={setFilterCliente}
                                         allLabel="Todos los clientes"
                                         clearTitle="Quitar filtro de cliente"
+                                    />
+                                </div>
+                            )}
+
+                            {activeTab === 'externas' && (
+                                <div className="min-w-[180px]">
+                                    <label className="block text-[10px] text-textDim uppercase tracking-widest font-bold mb-1">Tipo de solicitud</label>
+                                    <FilterSelect
+                                        value={filterTipoSolicitud}
+                                        options={tipoSolicitudOptions}
+                                        onChange={setFilterTipoSolicitud}
+                                        allLabel="Todos los tipos"
+                                        clearTitle="Quitar filtro de tipo de solicitud"
                                     />
                                 </div>
                             )}
