@@ -3,6 +3,7 @@ import axios from 'axios';
 import { X, Send, Clock, MessageSquare, AlertCircle, Factory, Building2, ArrowRightLeft, Paperclip, Download, FileText, Trash2, Tag, Image, ClipboardList, Plus, Save, CheckCircle2, Pencil, AlertTriangle, FlaskConical, Settings2 } from 'lucide-react';
 import { ticketCode } from './utils/ticketCode';
 import InvestigacionModal from './components/InvestigacionModal';
+import ImageLightbox from './components/ImageLightbox';
 
 const API = '/api';
 // El autor puede corregir su comentario durante la primera hora. El servidor
@@ -26,7 +27,8 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
 
     // Image URLs & lightbox
     const [attachmentUrls, setAttachmentUrls] = useState({});
-    const [lightboxUrl, setLightboxUrl] = useState(null);
+    // Indice (dentro de galleryImages) de la foto abierta en el visor, o null
+    const [lightboxIndex, setLightboxIndex] = useState(null);
     const loadingUrlsRef = useRef(new Set());
 
     // Motivo Detalle
@@ -84,6 +86,22 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
         });
         return map;
     }, [attachments]);
+
+    // Todas las fotos del ticket en el mismo orden en que se ven en el
+    // historial (y al final las antiguas sin historial), para poder pasar de
+    // una a otra en el visor.
+    const galleryImages = useMemo(() => {
+        const ordered = [
+            ...history.flatMap(h => attachmentsByHistoryId[h.Id] || []),
+            ...(attachmentsByHistoryId['unlinked'] || []),
+        ];
+        return ordered.filter(a => isImage(a.MimeType) && attachmentUrls[a.Id]);
+    }, [history, attachmentsByHistoryId, attachmentUrls]);
+
+    const openLightbox = (attId) => {
+        const i = galleryImages.findIndex(a => a.Id === attId);
+        if (i >= 0) setLightboxIndex(i);
+    };
 
     useEffect(() => { fetchDetail(); }, [ticketId]);
 
@@ -779,7 +797,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                                                                 {imageAttachments.map(att => (
                                                                     <div key={att.Id} className="group relative aspect-video bg-white/5 border border-white/10 rounded-lg overflow-hidden hover:border-primary/30 transition-colors cursor-pointer">
                                                                         <button
-                                                                            onClick={() => attachmentUrls[att.Id] && setLightboxUrl(attachmentUrls[att.Id])}
+                                                                            onClick={() => openLightbox(att.Id)}
                                                                             className="w-full h-full"
                                                                             title={att.FileName}
                                                                         >
@@ -848,7 +866,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
                                                         {attachmentsByHistoryId['unlinked'].filter(a => isImage(a.MimeType)).map(att => (
                                                             <button
                                                                 key={att.Id}
-                                                                onClick={() => attachmentUrls[att.Id] && setLightboxUrl(attachmentUrls[att.Id])}
+                                                                onClick={() => openLightbox(att.Id)}
                                                                 className="group relative aspect-video bg-white/5 border border-white/10 rounded-lg overflow-hidden hover:border-primary/30 transition-colors cursor-pointer"
                                                                 title={att.FileName}
                                                             >
@@ -963,24 +981,12 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
             </div>
 
             {/* Lightbox */}
-            {lightboxUrl && (
-                <div
-                    className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-sm p-4"
-                    onClick={() => setLightboxUrl(null)}
-                >
-                    <button
-                        className="absolute top-4 right-4 p-2 text-white/60 hover:text-white bg-white/10 rounded-xl transition-colors"
-                        onClick={() => setLightboxUrl(null)}
-                    >
-                        <X className="w-6 h-6" />
-                    </button>
-                    <img
-                        src={lightboxUrl}
-                        alt="Adjunto"
-                        className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
-                        onClick={e => e.stopPropagation()}
-                    />
-                </div>
+            {lightboxIndex !== null && galleryImages.length > 0 && (
+                <ImageLightbox
+                    images={galleryImages.map(a => ({ url: attachmentUrls[a.Id], name: a.FileName }))}
+                    index={Math.min(lightboxIndex, galleryImages.length - 1)}
+                    onClose={() => setLightboxIndex(null)}
+                />
             )}
 
             {/* Modal Editar Información PQRS */}

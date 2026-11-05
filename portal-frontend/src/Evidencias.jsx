@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import ImageLightbox from './components/ImageLightbox';
 import { Plus, X, Save, Search, Eye, Trash2, Pencil, Image, ChevronDown, FileImage, SlidersHorizontal } from 'lucide-react';
 
 const API = '/api';
@@ -20,7 +21,7 @@ const Evidencias = ({ user }) => {
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [detailData, setDetailData] = useState(null);
-    const [lightboxUrl, setLightboxUrl] = useState(null);
+    const [lightbox, setLightbox] = useState(null); // { images, index }
     const [saving, setSaving] = useState(false);
     const [showFilters, setShowFilters] = useState(false);
 
@@ -144,16 +145,27 @@ const Evidencias = ({ user }) => {
         } catch (e) { alert('Error al cargar detalle'); }
     };
 
+    // Abre el visor en la foto elegida. Antes trae los enlaces que falten de
+    // todas las fotos del registro, para poder pasar de una a otra.
     const loadAdjuntoUrl = async (adjId) => {
-        if (adjuntoUrls[adjId]) {
-            setLightboxUrl(adjuntoUrls[adjId]);
-            return;
+        const adjuntos = detailData?.adjuntos || [];
+        const urls = { ...adjuntoUrls };
+        const faltantes = adjuntos.filter(a => !urls[a.Id]);
+        if (faltantes.length) {
+            await Promise.all(faltantes.map(async a => {
+                try {
+                    const res = await axios.get(`${API}/evidencias/adjuntos/${a.Id}/url`, { headers: authHeaders() });
+                    urls[a.Id] = res.data.url;
+                } catch (e) { /* esa foto queda fuera del visor */ }
+            }));
+            setAdjuntoUrls(urls);
         }
-        try {
-            const res = await axios.get(`${API}/evidencias/adjuntos/${adjId}/url`, { headers: authHeaders() });
-            setAdjuntoUrls(prev => ({ ...prev, [adjId]: res.data.url }));
-            setLightboxUrl(res.data.url);
-        } catch (e) { alert('Error al obtener imagen'); }
+        if (!urls[adjId]) { alert('Error al obtener imagen'); return; }
+        const conUrl = adjuntos.filter(a => urls[a.Id]);
+        setLightbox({
+            images: conUrl.map(a => ({ url: urls[a.Id], name: a.FileName })),
+            index: conUrl.findIndex(a => a.Id === adjId),
+        });
     };
 
     const selectStyle = { background: '#1e2d3d' };
@@ -630,16 +642,8 @@ const Evidencias = ({ user }) => {
             )}
 
             {/* Lightbox fullscreen */}
-            {lightboxUrl && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-sm p-4"
-                    onClick={() => setLightboxUrl(null)}>
-                    <button className="absolute top-4 right-4 p-2 text-white/60 hover:text-white bg-white/10 rounded-xl transition-colors"
-                        onClick={() => setLightboxUrl(null)}>
-                        <X className="w-6 h-6" />
-                    </button>
-                    <img src={lightboxUrl} alt="Evidencia" className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
-                        onClick={e => e.stopPropagation()} />
-                </div>
+            {lightbox && (
+                <ImageLightbox images={lightbox.images} index={lightbox.index} onClose={() => setLightbox(null)} />
             )}
         </div>
     );
