@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, Download } from 'lucide-react';
 
 const MIN_ZOOM = 1;
@@ -120,9 +121,12 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
 
     const btn = 'p-2 text-[#ffffffcc] hover:text-[#ffffff] bg-[#ffffff26] hover:bg-[#ffffff40] rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed';
 
-    return (
+    // Se monta en <body>: si quedara dentro de la ventana del ticket (que usa
+    // backdrop-filter), el "fixed" se mediria contra esa ventana y no contra la
+    // pantalla, y la barra de arriba con los botones quedaba recortada.
+    return createPortal(
         <div
-            className="fixed inset-0 z-[60] flex flex-col bg-black/90 backdrop-blur-sm select-none"
+            className="fixed inset-0 z-[200] flex flex-col bg-black/90 backdrop-blur-sm select-none"
             onClick={onClose}
         >
             {/* Barra superior */}
@@ -194,7 +198,7 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
                 )}
             </div>
         </div>
-    );
+    , document.body);
 };
 
 export default ImageLightbox;
