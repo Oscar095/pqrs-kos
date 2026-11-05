@@ -11,6 +11,8 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 // - Flechas (botones, teclado ← → o deslizar en el celular) para pasar de foto.
 // - Zoom con los botones +/-, la rueda del mouse o doble clic; con zoom se
 //   arrastra la imagen para recorrerla. Al cambiar de foto el zoom se reinicia.
+// OJO: en este portal "white" de Tailwind es el color de texto del tema (casi
+// negro en modo claro); el visor siempre es oscuro, asi que usa colores fijos.
 const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
     const [index, setIndex] = useState(initialIndex);
     const [zoom, setZoom] = useState(1);
@@ -86,7 +88,7 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
         touch.current = null;
     };
 
-    const btn = 'p-2 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed';
+    const btn = 'p-2 text-[#ffffffcc] hover:text-[#ffffff] bg-[#ffffff26] hover:bg-[#ffffff40] rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed';
 
     return (
         <div
@@ -95,15 +97,15 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
         >
             {/* Barra superior */}
             <div className="flex items-center justify-between gap-2 p-3 sm:p-4 flex-shrink-0" onClick={e => e.stopPropagation()}>
-                <div className="min-w-0 text-white/80 text-xs sm:text-sm">
+                <div className="min-w-0 text-[#ffffffcc] text-xs sm:text-sm">
                     {total > 1 && <span className="font-semibold mr-2">{index + 1} / {total}</span>}
-                    <span className="text-white/50 truncate hidden sm:inline">{current.name}</span>
+                    <span className="text-[#ffffff99] truncate hidden sm:inline">{current.name}</span>
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                     <button className={btn} onClick={() => changeZoom(-STEP)} disabled={zoom <= MIN_ZOOM} title="Alejar (-)">
                         <ZoomOut className="w-5 h-5" />
                     </button>
-                    <span className="text-white/70 text-xs w-11 text-center tabular-nums">{Math.round(zoom * 100)}%</span>
+                    <span className="text-[#ffffffcc] text-xs w-11 text-center tabular-nums">{Math.round(zoom * 100)}%</span>
                     <button className={btn} onClick={() => changeZoom(STEP)} disabled={zoom >= MAX_ZOOM} title="Acercar (+)">
                         <ZoomIn className="w-5 h-5" />
                     </button>
@@ -142,14 +144,14 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
                 {total > 1 && (
                     <>
                         <button
-                            className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 p-2 sm:p-3 text-white/80 hover:text-white bg-black/40 hover:bg-black/70 rounded-full transition-colors"
+                            className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 p-2 sm:p-3 text-[#ffffff] bg-[#00000080] hover:bg-[#000000b3] border border-[#ffffff40] shadow-lg rounded-full transition-colors"
                             onClick={e => { e.stopPropagation(); go(-1); }}
                             title="Anterior (←)"
                         >
                             <ChevronLeft className="w-6 h-6 sm:w-7 sm:h-7" />
                         </button>
                         <button
-                            className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 p-2 sm:p-3 text-white/80 hover:text-white bg-black/40 hover:bg-black/70 rounded-full transition-colors"
+                            className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 p-2 sm:p-3 text-[#ffffff] bg-[#00000080] hover:bg-[#000000b3] border border-[#ffffff40] shadow-lg rounded-full transition-colors"
                             onClick={e => { e.stopPropagation(); go(1); }}
                             title="Siguiente (→)"
                         >
