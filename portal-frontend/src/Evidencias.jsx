@@ -163,7 +163,7 @@ const Evidencias = ({ user }) => {
         if (!urls[adjId]) { alert('Error al obtener imagen'); return; }
         const conUrl = adjuntos.filter(a => urls[a.Id]);
         setLightbox({
-            images: conUrl.map(a => ({ url: urls[a.Id], name: a.FileName })),
+            images: conUrl.map(a => ({ url: urls[a.Id], name: a.FileName, downloadPath: `${API}/evidencias/adjuntos/${a.Id}/raw` })),
             index: conUrl.findIndex(a => a.Id === adjId),
         });
     };

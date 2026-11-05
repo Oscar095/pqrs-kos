@@ -298,3 +298,25 @@ export const getAdjuntoUrl = async (req, res) => {
         res.status(500).json({ message: 'Error al obtener el adjunto' });
     }
 };
+
+// GET .../adjuntos/:id/raw — entrega el archivo desde el propio portal para que
+// el boton "Descargar" del visor lo guarde con su nombre original (con la URL
+// de Azure, que es de otro dominio, el navegador lo abre en vez de bajarlo).
+export const getAdjuntoRaw = async (req, res) => {
+    try {
+        const pool = await connectDB();
+        const r = await pool.request()
+            .input('Id', sql.Int, req.params.id)
+            .query('SELECT StoredName, FileName, MimeType FROM PQRS_AprobacionesAdjuntos WHERE Id = @Id');
+        if (r.recordset.length === 0) return res.status(404).json({ message: 'Adjunto no encontrado' });
+
+        const { StoredName, MimeType } = r.recordset[0];
+        const descarga = await getBlobContainerClient().getBlockBlobClient(StoredName).download();
+        res.setHeader('Content-Type', MimeType || 'application/octet-stream');
+        res.setHeader('Cache-Control', 'private, max-age=300');
+        descarga.readableStreamBody.pipe(res);
+    } catch (error) {
+        console.error('getAdjuntoRaw error:', error);
+        res.status(500).json({ message: 'Error al leer el adjunto' });
+    }
+};

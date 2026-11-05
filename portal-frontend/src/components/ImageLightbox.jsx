@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, Download } from 'lucide-react';
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 5;
@@ -7,7 +7,8 @@ const STEP = 0.5;
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 // Visor de imagenes a pantalla completa.
-// images: [{ url, name }]  ·  index: la que se abre  ·  onClose()
+// images: [{ url, name, downloadPath? }] — downloadPath: ruta /api/... que
+//   entrega el archivo desde el portal (para descargarlo con su nombre).  ·  index: la que se abre  ·  onClose()
 // - Flechas (botones, teclado ← → o deslizar en el celular) para pasar de foto.
 // - Zoom con los botones +/-, la rueda del mouse o doble clic; con zoom se
 //   arrastra la imagen para recorrerla. Al cambiar de foto el zoom se reinicia.
@@ -22,6 +23,35 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
     const touch = useRef(null);
     const total = images.length;
     const current = images[index];
+
+    const [downloading, setDownloading] = useState(false);
+
+    // Descarga la foto actual con su nombre original. Se baja como blob desde
+    // el portal (mismo dominio) porque el atributo download no funciona con la
+    // URL de Azure; si algo falla, se abre la imagen en otra pestaña.
+    const download = async () => {
+        const img = images[index];
+        if (!img) return;
+        setDownloading(true);
+        try {
+            const res = await fetch(img.downloadPath || img.url, img.downloadPath
+                ? { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+                : undefined);
+            if (!res.ok) throw new Error(res.status);
+            const blobUrl = URL.createObjectURL(await res.blob());
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = img.name || 'imagen';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        } catch {
+            window.open(img.url, '_blank', 'noopener');
+        } finally {
+            setDownloading(false);
+        }
+    };
 
     const resetView = useCallback(() => { setZoom(1); setOffset({ x: 0, y: 0 }); }, []);
 
@@ -112,7 +142,10 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
                     <button className={btn} onClick={resetView} disabled={zoom === 1} title="Tamaño original (0)">
                         <RotateCcw className="w-5 h-5" />
                     </button>
-                    <button className={`${btn} ml-2`} onClick={onClose} title="Cerrar (Esc)">
+                    <button className={`${btn} ml-2`} onClick={download} disabled={downloading} title="Descargar imagen">
+                        <Download className={`w-5 h-5 ${downloading ? 'animate-pulse' : ''}`} />
+                    </button>
+                    <button className={btn} onClick={onClose} title="Cerrar (Esc)">
                         <X className="w-5 h-5" />
                     </button>
                 </div>

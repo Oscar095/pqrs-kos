@@ -3,7 +3,7 @@ import multer from 'multer';
 import { verifyToken, requireRole } from '../middleware/auth.js';
 import {
     getAprobaciones, getAprobacionById, createAprobacion,
-    updateAprobacion, deleteAprobacion, getAdjuntoUrl
+    updateAprobacion, deleteAprobacion, getAdjuntoUrl, getAdjuntoRaw
 } from '../controllers/aprobacionesController.js';
 
 const router = express.Router();
@@ -26,6 +26,7 @@ router.use(verifyToken);
 
 // Adjunto URL (antes de /:id para evitar conflicto)
 router.get('/adjuntos/:id/url', getAdjuntoUrl);
+router.get('/adjuntos/:id/raw', getAdjuntoRaw);
 
 // CRUD
 router.get('/', getAprobaciones);

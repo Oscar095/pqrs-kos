@@ -983,7 +983,7 @@ const PqrsDetail = ({ ticketId, user, onClose, onUpdate, onGestionarPlan }) => {
             {/* Lightbox */}
             {lightboxIndex !== null && galleryImages.length > 0 && (
                 <ImageLightbox
-                    images={galleryImages.map(a => ({ url: attachmentUrls[a.Id], name: a.FileName }))}
+                    images={galleryImages.map(a => ({ url: attachmentUrls[a.Id], name: a.FileName, downloadPath: `${API}/pqrs/attachments/${a.Id}/raw` }))}
                     index={Math.min(lightboxIndex, galleryImages.length - 1)}
                     onClose={() => setLightboxIndex(null)}
                 />
