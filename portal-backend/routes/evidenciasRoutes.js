@@ -8,16 +8,20 @@ import {
 
 const router = express.Router();
 
-// Multer: solo imágenes, max 10 archivos
+// Multer: imágenes y videos, max 10 archivos. El límite es por archivo y es
+// holgado porque un video pesa mucho más que una foto.
 const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 20 * 1024 * 1024 },
+    limits: { fileSize: 100 * 1024 * 1024 },
     fileFilter: (req, file, cb) => {
-        const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+        const allowed = [
+            'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+            'video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska', 'video/x-msvideo', 'video/3gpp',
+        ];
         if (allowed.includes(file.mimetype)) {
             cb(null, true);
         } else {
-            cb(new Error('Solo se permiten imágenes (JPEG, PNG, GIF, WebP)'));
+            cb(new Error('Solo se permiten imágenes (JPEG, PNG, GIF, WebP) y videos (MP4, MOV, WebM, AVI, MKV)'));
         }
     }
 });

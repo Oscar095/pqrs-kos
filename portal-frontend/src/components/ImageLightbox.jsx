@@ -166,6 +166,17 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
                 onTouchMove={onTouchMove}
                 onTouchEnd={onTouchEnd}
             >
+                {current.mimeType?.startsWith('video/') ? (
+                    <video
+                        key={current.url}
+                        src={current.url}
+                        controls
+                        autoPlay
+                        playsInline
+                        onClick={e => e.stopPropagation()}
+                        className="max-w-full max-h-full rounded-xl shadow-2xl bg-black"
+                    />
+                ) : (
                 <img
                     key={current.url}
                     src={current.url}
@@ -177,6 +188,7 @@ const ImageLightbox = ({ images, index: initialIndex = 0, onClose }) => {
                     className={`max-w-full max-h-full object-contain rounded-xl shadow-2xl ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'} ${dragging ? '' : 'transition-transform duration-150'}`}
                     style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
                 />
+                )}
 
                 {total > 1 && (
                     <>

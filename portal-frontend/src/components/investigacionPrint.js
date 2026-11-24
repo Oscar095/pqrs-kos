@@ -99,7 +99,7 @@ export const ESTILOS_INVESTIGACION = `
     border-radius: 10px;
     padding: 12px 16px;
   }
-  header img { height: 30px; width: auto; }
+  header img { height: 40px; width: auto; }
   header .sep { width: 1px; height: 34px; background: rgba(255,255,255,.35); }
   header h1 { font-size: 13pt; font-weight: 700; margin: 0; letter-spacing: .2px; }
   header .sub { font-size: 7.5pt; opacity: .85; text-transform: uppercase; letter-spacing: 1.2px; margin-top: 2px; }
@@ -212,7 +212,7 @@ export const construirInvestigacionHTML = ({ ticket, form, acciones = [], eficac
   <img src="${logo}" alt="Kos Colombia">
   <div class="sep"></div>
   <div>
-    <h1>Investigacion del reclamo</h1>
+    <h1>F-035 - INVESTIGACIÓN</h1>
     <div class="sub">Acciones preventivas, correctivas y de mejoramiento</div>
   </div>
   <div class="num">

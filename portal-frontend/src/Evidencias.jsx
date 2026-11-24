@@ -163,7 +163,7 @@ const Evidencias = ({ user }) => {
         if (!urls[adjId]) { alert('Error al obtener imagen'); return; }
         const conUrl = adjuntos.filter(a => urls[a.Id]);
         setLightbox({
-            images: conUrl.map(a => ({ url: urls[a.Id], name: a.FileName, downloadPath: `${API}/evidencias/adjuntos/${a.Id}/raw` })),
+            images: conUrl.map(a => ({ url: urls[a.Id], name: a.FileName, mimeType: a.MimeType, downloadPath: `${API}/evidencias/adjuntos/${a.Id}/raw` })),
             index: conUrl.findIndex(a => a.Id === adjId),
         });
     };
@@ -519,14 +519,19 @@ const Evidencias = ({ user }) => {
                             {/* Fotos (solo al crear) */}
                             {!editingId && (
                                 <div>
-                                    <label className="block text-sm font-semibold text-textMuted mb-1.5">Fotografías</label>
-                                    <input type="file" multiple accept="image/*" onChange={handleFileChange}
+                                    <label className="block text-sm font-semibold text-textMuted mb-1.5">Fotografías y videos</label>
+                                    <input type="file" multiple accept="image/*,video/*" onChange={handleFileChange}
                                         className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-sm file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-sm file:bg-primary/20 file:text-primary" />
                                     {fotoPreviews.length > 0 && (
                                         <div className="flex gap-2 mt-3 flex-wrap">
                                             {fotoPreviews.map((src, i) => (
-                                                <img key={i} src={src} alt={`Preview ${i}`}
-                                                    className="w-16 h-16 object-cover rounded-lg border border-white/10" />
+                                                fotos[i]?.type?.startsWith('video/') ? (
+                                                    <video key={i} src={src} muted preload="metadata"
+                                                        className="w-16 h-16 object-cover rounded-lg border border-white/10" />
+                                                ) : (
+                                                    <img key={i} src={src} alt={`Preview ${i}`}
+                                                        className="w-16 h-16 object-cover rounded-lg border border-white/10" />
+                                                )
                                             ))}
                                         </div>
                                     )}
@@ -606,15 +611,20 @@ const Evidencias = ({ user }) => {
                             {detailData.adjuntos.length > 0 && (
                                 <div>
                                     <span className="text-[11px] text-textDim uppercase tracking-widest font-bold mb-3 block">
-                                        Fotografías ({detailData.adjuntos.length})
+                                        Fotografías y videos ({detailData.adjuntos.length})
                                     </span>
                                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                         {detailData.adjuntos.map(adj => (
                                             <button key={adj.Id} onClick={() => loadAdjuntoUrl(adj.Id)}
                                                 className="group relative aspect-square bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
                                                 {adjuntoUrls[adj.Id] ? (
-                                                    <img src={adjuntoUrls[adj.Id]} alt={adj.FileName}
-                                                        className="w-full h-full object-cover" />
+                                                    adj.MimeType?.startsWith('video/') ? (
+                                                        <video src={adjuntoUrls[adj.Id]} muted preload="metadata"
+                                                            className="w-full h-full object-cover" />
+                                                    ) : (
+                                                        <img src={adjuntoUrls[adj.Id]} alt={adj.FileName}
+                                                            className="w-full h-full object-cover" />
+                                                    )
                                                 ) : (
                                                     <div className="flex flex-col items-center justify-center h-full p-3">
                                                         <Image className="w-8 h-8 text-textDim group-hover:text-primary transition-colors mb-2" />
