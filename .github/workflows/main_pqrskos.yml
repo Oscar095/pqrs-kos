@@ -51,6 +51,9 @@ jobs:
         with:
           name: node-app
           path: release.zip
+          # El zip solo hace falta hasta que corre el deploy; con la retencion
+          # por defecto (90 dias) se llena la cuota de artefactos del repo.
+          retention-days: 1
 
   deploy:
     runs-on: ubuntu-latest
