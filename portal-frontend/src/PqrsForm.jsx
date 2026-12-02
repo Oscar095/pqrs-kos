@@ -206,10 +206,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             if (res.data?.Datos?.length) {
                 setOpValidated(true);
             } else {
-                setOpError('No se encontraron registros para esa OP.');
+                setOpError('No se encontró en SIESA. Puedes continuar de todas formas con esta OP.');
             }
         } catch {
-            setOpError('Error al consultar la OP. Verifique que el servicio este activo.');
+            setOpError('No se pudo consultar SIESA. Puedes continuar de todas formas con esta OP.');
         } finally {
             setLoadingOp(false);
         }
@@ -231,10 +231,6 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (tipo === 'Interna' && !opValidated) {
-            setError('Debes buscar y validar una Orden de Produccion (OP) antes de crear el registro.');
-            return;
-        }
         if (!referenciaId) {
             setError('El Ítem (Referencia) es obligatorio.');
             return;
@@ -257,7 +253,7 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
             formData.append('DocumentoTrazabilidad', documentoTrazabilidad);
         } else {
             formData.append('AreaDetecta', areaDetecta);
-            formData.append('OrdenProduccion', ordenProduccion);
+            if (ordenProduccion.trim()) formData.append('OrdenProduccion', ordenProduccion.trim());
         }
         files.forEach(f => formData.append('attachments', f));
 
@@ -593,11 +589,10 @@ const PqrsForm = ({ onClose, onSuccess, tipoDefault = 'Externa' }) => {
 
                                     {/* Orden de Produccion */}
                                     <div>
-                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Orden de Produccion (OP) <span className="text-red-400">*</span></label>
+                                        <label className="block text-sm font-medium text-textMuted mb-1.5">Orden de Produccion (OP) <span className="text-textDim text-xs font-normal">(opcional)</span></label>
                                         <div className="flex gap-2">
                                             <input
                                                 type="text"
-                                                required
                                                 value={ordenProduccion}
                                                 onChange={(e) => { setOrdenProduccion(e.target.value); setOpData(null); setOpError(''); setOpValidated(false); }}
                                                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), buscarOP())}
